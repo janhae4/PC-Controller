@@ -29,7 +29,7 @@ export class UpdateService {
   private isChecking: boolean = false;
   private isDownloading: boolean = false;
 
-  constructor(currentVersion: string = '1.0.0', githubRepo: string = 'hlchy/PcControl') {
+  constructor(currentVersion: string = '1.0.0', githubRepo: string = 'janhae4/PC-Controller') {
     this.currentVersion = currentVersion;
     this.githubRepo = githubRepo;
   }
