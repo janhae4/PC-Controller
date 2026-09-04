@@ -30,7 +30,7 @@ dependencies:
   cupertino_icons: ^1.0.6
   crypto: ^3.0.7
   cryptography: ^2.9.0
-  local_auth: ^3.0.2
+  local_auth: ^2.3.0
 
   # Updates & System
   http: ^1.2.2

@@ -38,7 +38,7 @@ final mobileUpdateProvider = FutureProvider.autoDispose<MobileUpdateInfo?>((ref)
 
 class MobileUpdateService {
   static const String currentVersion = '1.0.0';
-  static const String githubRepo = 'hlchy/PcControl';
+  static const String githubRepo = 'janhae4/PC-Controller';
 
   static bool isNewerVersion(String remote, String local) {
     final cleanRemote = remote.replaceAll(RegExp(r'^v'), '').trim();

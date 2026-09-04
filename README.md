@@ -12,6 +12,20 @@ Operates purely within your local network (LAN) without cloud dependencies, exte
 
 ---
 
+## 📥 Downloads
+
+Get the latest production releases directly from GitHub Releases:
+
+| Platform | Type | Architecture | Direct Download |
+| :--- | :--- | :--- | :--- |
+| 🪟 **Windows 10 / 11** | Standalone Desktop App | 64-bit (x64) | [**⬇️ Download PC-Controller-Windows.zip**](../../releases/latest) |
+| 🤖 **Android 8.0+** | Mobile Release APK | Universal (ARM / x64) | [**⬇️ Download PC-Controller-Mobile.apk**](../../releases/latest) |
+
+> [!TIP]
+> **Over-The-Air (OTA) LAN Updates**: When connected to your PC over Wi-Fi, the Mobile app can also download and install updates directly from the PC host without an internet connection.
+
+---
+
 ## 🌟 Key Features
 
 ### 🎮 Mobile Controller (Flutter)

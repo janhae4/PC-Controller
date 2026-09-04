@@ -34,8 +34,11 @@ class BiometricAuthService {
 
       return await _auth.authenticate(
         localizedReason: reason,
-        biometricOnly: biometricOnly,
-        sensitiveTransaction: true,
+        options: AuthenticationOptions(
+          biometricOnly: biometricOnly,
+          sensitiveTransaction: true,
+          stickyAuth: true,
+        ),
       );
     } on PlatformException {
       return false;

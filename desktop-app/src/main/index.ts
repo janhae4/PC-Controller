@@ -38,7 +38,7 @@ const driver = new WindowsDriver();
 const session = new SessionService(5); // 5 minutes PIN validity
 const scheduler = new PowerSchedulerService(driver);
 const watchdog = new WatchdogService(driver, session, 1000);
-const updateService = new UpdateService(VERSION, 'hlchy/PcControl');
+const updateService = new UpdateService(VERSION, 'janhae4/PC-Controller');
 const wsServer = new WsServer(PORT, VERSION, driver, session, scheduler, tlsCreds);
 const mdns = new MdnsAdvertiser(PORT, VERSION, 'Local PC Controller', certService.getFingerprint());
 
