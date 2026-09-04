@@ -1,0 +1,406 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app.dart';
+import '../../../../core/network/protocol_envelope.dart';
+import '../../../../core/network/websocket_client.dart';
+import '../../../../core/network/wol_engine.dart';
+import '../../../../core/security/token_storage.dart';
+import '../../../../core/utils/debouncer.dart';
+import '../../../../core/utils/haptic_engine.dart';
+
+class DashboardState {
+  final SystemStats stats;
+  final WsConnectionState connectionState;
+  final bool isAutoLockArmed;
+  final int volume;
+  final bool isMuted;
+  final String? activeApp;
+  final String hostName;
+  final String? actionFeedback;
+  final List<AudioOutputDevice> audioDevices;
+  final ScheduledPowerState? scheduledPower;
+  final MediaInfo? mediaInfo;
+  final String? screenPreviewBase64;
+  final bool isLivePreviewEnabled;
+
+  const DashboardState({
+    this.stats = const SystemStats(),
+    this.connectionState = WsConnectionState.disconnected,
+    this.isAutoLockArmed = false,
+    this.volume = 50,
+    this.isMuted = false,
+    this.activeApp,
+    this.hostName = 'My PC',
+    this.actionFeedback,
+    this.audioDevices = const [],
+    this.scheduledPower,
+    this.mediaInfo,
+    this.screenPreviewBase64,
+    this.isLivePreviewEnabled = false,
+  });
+
+  DashboardState copyWith({
+    SystemStats? stats,
+    WsConnectionState? connectionState,
+    bool? isAutoLockArmed,
+    int? volume,
+    bool? isMuted,
+    String? activeApp,
+    String? hostName,
+    String? actionFeedback,
+    List<AudioOutputDevice>? audioDevices,
+    ScheduledPowerState? scheduledPower,
+    MediaInfo? mediaInfo,
+    String? screenPreviewBase64,
+    bool? isLivePreviewEnabled,
+    bool clearPowerTimer = false,
+  }) {
+    return DashboardState(
+      stats: stats ?? this.stats,
+      connectionState: connectionState ?? this.connectionState,
+      isAutoLockArmed: isAutoLockArmed ?? this.isAutoLockArmed,
+      volume: volume ?? this.volume,
+      isMuted: isMuted ?? this.isMuted,
+      activeApp: activeApp ?? this.activeApp,
+      hostName: hostName ?? this.hostName,
+      actionFeedback: actionFeedback,
+      audioDevices: audioDevices ?? this.audioDevices,
+      scheduledPower: clearPowerTimer ? null : (scheduledPower ?? this.scheduledPower),
+      mediaInfo: mediaInfo ?? this.mediaInfo,
+      screenPreviewBase64: screenPreviewBase64 ?? this.screenPreviewBase64,
+      isLivePreviewEnabled: isLivePreviewEnabled ?? this.isLivePreviewEnabled,
+    );
+  }
+}
+
+class DashboardController extends StateNotifier<DashboardState> {
+  final WebSocketClient _wsClient;
+  final TokenStorage _tokenStorage;
+  final Debouncer _volumeDebouncer = Debouncer(duration: const Duration(milliseconds: 30));
+  int _lastUserVolumeChangeTime = 0;
+  Timer? _countdownTimer;
+  Timer? _screenPreviewTimer;
+
+  DashboardController({
+    required WebSocketClient wsClient,
+    required TokenStorage tokenStorage,
+  })  : _wsClient = wsClient,
+        _tokenStorage = tokenStorage,
+        super(const DashboardState()) {
+    _init();
+  }
+
+  void _init() async {
+    final hostName = await _tokenStorage.getPairedHostName() ?? 'PC';
+    final isArmed = await _tokenStorage.isAutoLockArmed();
+    state = state.copyWith(hostName: hostName, isAutoLockArmed: isArmed);
+
+    // Listen to connection state
+    _wsClient.stateStream.listen((connState) {
+      state = state.copyWith(connectionState: connState);
+      if (connState == WsConnectionState.authenticated) {
+        fetchAudioDevices();
+      }
+    });
+
+    // Listen to real-time telemetry stream
+    _wsClient.telemetryStream.listen((stats) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final shouldUpdateVolume = (now - _lastUserVolumeChangeTime) > 1500;
+
+      state = state.copyWith(
+        stats: stats,
+        volume: shouldUpdateVolume ? stats.volume : state.volume,
+        isMuted: shouldUpdateVolume ? stats.isMuted : state.isMuted,
+        activeApp: stats.activeApp,
+        mediaInfo: stats.mediaInfo ?? state.mediaInfo,
+      );
+    });
+
+    // Start local 1-second countdown ticker for active power timer
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (state.scheduledPower != null && state.scheduledPower!.isActive) {
+        final remaining = state.scheduledPower!.remainingSeconds - 1;
+        if (remaining <= 0) {
+          state = state.copyWith(clearPowerTimer: true);
+        } else {
+          state = state.copyWith(
+            scheduledPower: ScheduledPowerState(
+              isActive: true,
+              mode: state.scheduledPower!.mode,
+              remainingSeconds: remaining,
+              totalSeconds: state.scheduledPower!.totalSeconds > 0
+                  ? state.scheduledPower!.totalSeconds
+                  : (remaining + 1),
+              targetTime: state.scheduledPower!.targetTime,
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  // --- Screen & Video Live Preview ---
+
+  void toggleLivePreview(bool enabled) {
+    HapticEngine.selection();
+    state = state.copyWith(isLivePreviewEnabled: enabled);
+    _screenPreviewTimer?.cancel();
+    _screenPreviewTimer = null;
+
+    if (enabled) {
+      fetchScreenPreview();
+      // Poll live screen frame every 800ms
+      _screenPreviewTimer = Timer.periodic(const Duration(milliseconds: 800), (_) {
+        if (state.isLivePreviewEnabled && _wsClient.isAuthenticated) {
+          fetchScreenPreview();
+        }
+      });
+    }
+  }
+
+  Future<void> fetchScreenPreview() async {
+    final env = MessageEnvelope.getScreenPreview();
+    final res = await _wsClient.sendRequest(env);
+    if (res != null && res.isAck) {
+      final payload = res.payload;
+      final dynamic rawData = payload['data'] ?? payload;
+      if (rawData is Map<String, dynamic>) {
+        final b64 = (rawData['image_base64'] ?? payload['image_base64']) as String?;
+        if (b64 != null && b64.isNotEmpty) {
+          state = state.copyWith(screenPreviewBase64: b64);
+        }
+      } else if (payload['image_base64'] is String && (payload['image_base64'] as String).isNotEmpty) {
+        state = state.copyWith(screenPreviewBase64: payload['image_base64'] as String);
+      }
+    }
+  }
+
+  // --- Media & YouTube Controls ---
+
+  int _lastPlayPauseTapTime = 0;
+
+  Future<void> mediaPlayPause() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastPlayPauseTapTime < 350) {
+      return; // Ignore rapid accidental double tap
+    }
+    _lastPlayPauseTapTime = now;
+
+    await HapticEngine.medium();
+    debugPrint('[Mobile Media ⏯️] Tapping Play/Pause');
+
+    // Instant smooth optimistic toggle
+    final currentStatus = state.mediaInfo?.playbackStatus.toLowerCase() ?? 'stopped';
+    final newStatus = currentStatus == 'playing' ? 'Paused' : 'Playing';
+
+    if (state.mediaInfo != null) {
+      state = state.copyWith(
+        mediaInfo: MediaInfo(
+          title: state.mediaInfo!.title,
+          artist: state.mediaInfo!.artist,
+          sourceApp: state.mediaInfo!.sourceApp,
+          playbackStatus: newStatus,
+          position: state.mediaInfo!.position,
+          duration: state.mediaInfo!.duration,
+        ),
+        actionFeedback: newStatus == 'Playing' ? 'Playing' : 'Paused',
+      );
+    } else {
+      state = state.copyWith(
+        mediaInfo: MediaInfo(
+          title: state.activeApp ?? 'Media Player',
+          artist: 'Local PC',
+          sourceApp: state.activeApp ?? 'System',
+          playbackStatus: newStatus,
+        ),
+        actionFeedback: newStatus == 'Playing' ? 'Playing' : 'Paused',
+      );
+    }
+
+    _wsClient.send(MessageEnvelope.mediaPlayPause());
+  }
+
+  Future<void> mediaNext() async {
+    await HapticEngine.medium();
+    debugPrint('[Mobile Media ⏭️] Tapping Next Track / Video');
+    state = state.copyWith(actionFeedback: 'Skipped to next track / video');
+    _wsClient.send(MessageEnvelope.mediaNext());
+  }
+
+  Future<void> mediaPrev() async {
+    await HapticEngine.medium();
+    debugPrint('[Mobile Media ⏮️] Tapping Previous Track / Video');
+    state = state.copyWith(actionFeedback: 'Returned to previous track / video');
+    _wsClient.send(MessageEnvelope.mediaPrev());
+  }
+
+  Future<void> mediaSeekForward({int seconds = 5}) async {
+    await HapticEngine.light();
+    debugPrint('[Mobile Media ⏩] Seeking forward +${seconds}s');
+    state = state.copyWith(actionFeedback: 'Seeked +${seconds}s');
+    _wsClient.send(MessageEnvelope.mediaSeekForward(seconds: seconds));
+  }
+
+  Future<void> mediaSeekBackward({int seconds = 5}) async {
+    await HapticEngine.light();
+    debugPrint('[Mobile Media ⏪] Seeking backward -${seconds}s');
+    state = state.copyWith(actionFeedback: 'Seeked -${seconds}s');
+    _wsClient.send(MessageEnvelope.mediaSeekBackward(seconds: seconds));
+  }
+
+  // --- Audio Output Device Management ---
+
+  Future<void> fetchAudioDevices() async {
+    final env = MessageEnvelope.getAudioDevices();
+    final response = await _wsClient.sendRequest(env);
+    if (response != null && response.isAck) {
+      final rawList = response.payload['data'];
+      if (rawList is List) {
+        final devices = rawList
+            .map((item) => AudioOutputDevice.fromJson(item as Map<String, dynamic>))
+            .toList();
+        state = state.copyWith(audioDevices: devices);
+      }
+    }
+  }
+
+  Future<void> setAudioDevice(String deviceId) async {
+    await HapticEngine.medium();
+    state = state.copyWith(actionFeedback: 'Switched audio output');
+    final env = MessageEnvelope.setAudioDevice(deviceId);
+    _wsClient.send(env);
+    await fetchAudioDevices();
+  }
+
+  // --- Power Countdown Timers ---
+
+  Future<void> schedulePower(String mode, int durationSeconds) async {
+    await HapticEngine.heavy();
+    final env = MessageEnvelope.schedulePower(mode: mode, durationSeconds: durationSeconds);
+    _wsClient.send(env);
+
+    state = state.copyWith(
+      actionFeedback: 'Timer set: $mode in ${(durationSeconds / 60).round()}m',
+      scheduledPower: ScheduledPowerState(
+        isActive: true,
+        mode: mode,
+        remainingSeconds: durationSeconds,
+        totalSeconds: durationSeconds,
+        targetTime: DateTime.now().millisecondsSinceEpoch ~/ 1000 + durationSeconds,
+      ),
+    );
+  }
+
+  Future<void> extendPowerTimer(int extraSeconds) async {
+    if (state.scheduledPower == null || !state.scheduledPower!.isActive) return;
+    await HapticEngine.medium();
+    final newRemaining = state.scheduledPower!.remainingSeconds + extraSeconds;
+    final newTotal = state.scheduledPower!.totalSeconds + extraSeconds;
+    schedulePower(state.scheduledPower!.mode, newRemaining);
+  }
+
+  Future<void> cancelScheduledPower() async {
+    await HapticEngine.medium();
+    final env = MessageEnvelope.cancelScheduledPower();
+    _wsClient.send(env);
+
+    state = state.copyWith(
+      actionFeedback: 'Power timer cancelled',
+      clearPowerTimer: true,
+    );
+  }
+
+  // --- System Power Controls ---
+
+  Future<void> lockWorkstation() async {
+    await HapticEngine.heavy();
+    state = state.copyWith(actionFeedback: 'Locking PC...');
+    final env = MessageEnvelope.powerLock();
+    _wsClient.send(env);
+  }
+
+  Future<void> sleepWorkstation() async {
+    await HapticEngine.heavy();
+    state = state.copyWith(actionFeedback: 'Suspending PC...');
+    final env = MessageEnvelope.powerSleep();
+    _wsClient.send(env);
+  }
+
+  Future<void> shutdownWorkstation({int delaySeconds = 0, bool force = false}) async {
+    await HapticEngine.heavy();
+    state = state.copyWith(actionFeedback: 'Shutting down PC...');
+    final env = MessageEnvelope.powerShutdown(delaySeconds: delaySeconds, force: force);
+    _wsClient.send(env);
+  }
+
+  Future<bool> wakePc(String macAddress) async {
+    await HapticEngine.medium();
+    state = state.copyWith(actionFeedback: 'Sending WoL Packet...');
+
+    final success = await WolEngine.sendMagicPacket(macAddress);
+    if (success) {
+      await HapticEngine.success();
+      state = state.copyWith(actionFeedback: 'WoL Packet Sent!');
+    } else {
+      await HapticEngine.error();
+      state = state.copyWith(actionFeedback: 'Failed to send WoL packet');
+    }
+    return success;
+  }
+
+  Future<bool> sendWakeOnLan(String macAddress) => wakePc(macAddress);
+
+  void setVolume(int level) {
+    final clamped = level.clamp(0, 100);
+    _lastUserVolumeChangeTime = DateTime.now().millisecondsSinceEpoch;
+    state = state.copyWith(volume: clamped, isMuted: false);
+
+    _volumeDebouncer.run(() {
+      final env = MessageEnvelope.setVolume(clamped);
+      _wsClient.send(env);
+    });
+  }
+
+  void toggleMute() {
+    HapticEngine.medium();
+    final newMute = !state.isMuted;
+    state = state.copyWith(isMuted: newMute);
+
+    final env = MessageEnvelope.toggleMute();
+    _wsClient.send(env);
+  }
+
+  Future<void> toggleAutoLock(bool enabled) async {
+    HapticEngine.medium();
+    state = state.copyWith(isAutoLockArmed: enabled);
+    await _tokenStorage.setAutoLockArmed(enabled);
+
+    final env = MessageEnvelope.armAutoLock(enabled: enabled, timeoutSec: 10);
+    _wsClient.send(env);
+  }
+
+  Future<void> disconnect() async {
+    _screenPreviewTimer?.cancel();
+    await _wsClient.disconnect();
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    _screenPreviewTimer?.cancel();
+    super.dispose();
+  }
+}
+
+final dashboardControllerProvider =
+    StateNotifierProvider<DashboardController, DashboardState>((ref) {
+  final wsClient = ref.watch(webSocketClientProvider);
+  final storage = ref.watch(tokenStorageProvider);
+
+  return DashboardController(
+    wsClient: wsClient,
+    tokenStorage: storage,
+  );
+});
