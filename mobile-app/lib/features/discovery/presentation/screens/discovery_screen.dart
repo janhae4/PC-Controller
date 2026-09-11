@@ -806,7 +806,6 @@ class _EmptyDiscoveryCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // 1-Tap QR Scan Button
           SizedBox(
             width: double.infinity,
             height: 44,

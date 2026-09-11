@@ -157,6 +157,7 @@ export default function App() {
   const [pin, setPin] = useState<string>('----');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
+  const [qrCopied, setQrCopied] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TabType>('pairing');
   const [pairingRequest, setPairingRequest] = useState<PairingRequestData | null>(null);
   const [countdown, setCountdown] = useState<number>(30);
@@ -431,6 +432,18 @@ export default function App() {
     }
   };
 
+  const handleCopyQr = () => {
+    if (serverInfo && pin && pin !== '----') {
+      let payload = `pcremote://${serverInfo.ip}:${serverInfo.port}?pin=${pin}&name=${encodeURIComponent(serverInfo.hostname)}`;
+      if (serverInfo.fingerprint) {
+        payload += `&fp=${encodeURIComponent(serverInfo.fingerprint)}&tls=true`;
+      }
+      navigator.clipboard.writeText(payload);
+      setQrCopied(true);
+      setTimeout(() => setQrCopied(false), 2000);
+    }
+  };
+
   const handleRegeneratePin = async () => {
     if (electron && typeof electron.regeneratePin === 'function') {
       try {
@@ -594,7 +607,15 @@ export default function App() {
         {activeTab === 'pairing' && (
           <div className="flex flex-col items-center w-full max-w-[280px] mx-auto my-auto">
             {/* QR Code Container */}
-            <div className="p-2 bg-white rounded-xl shadow-lg shadow-cyan-950/20 border border-zinc-700/40 mb-2.5 transition-transform hover:scale-[1.01]">
+            <div className="relative p-2 bg-white rounded-xl shadow-lg shadow-cyan-950/20 border border-zinc-700/40 mb-2.5 transition-transform hover:scale-[1.01]">
+              <button
+                onClick={handleCopyQr}
+                title={qrCopied ? 'Copied QR Payload!' : 'Copy QR Code payload'}
+                className="absolute -top-1 -right-5 z-10 flex items-center gap-1 py-1 px-2 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[10px] font-semibold transition-all shadow-md backdrop-blur-sm border border-zinc-700 active:scale-95"
+              >
+                {qrCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-cyan-400" />}
+              </button>
+
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}

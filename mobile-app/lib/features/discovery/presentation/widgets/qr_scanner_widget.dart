@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// QR Scanner viewfinder with clipboard paste and simulated capture support.
+/// QR Scanner viewfinder with live camera feed, clipboard paste, and fallback support.
 class QrScannerWidget extends StatefulWidget {
   final ValueChanged<String> onScanned;
 
@@ -16,10 +18,14 @@ class QrScannerWidget extends StatefulWidget {
   State<QrScannerWidget> createState() => _QrScannerWidgetState();
 }
 
-class _QrScannerWidgetState extends State<QrScannerWidget> with SingleTickerProviderStateMixin {
+class _QrScannerWidgetState extends State<QrScannerWidget>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _scanAnimation;
   final TextEditingController _pasteController = TextEditingController();
+  late final MobileScannerController _scannerController;
+  bool _hasScanned = false;
+  Timer? _cooldownTimer;
 
   @override
   void initState() {
@@ -32,13 +38,45 @@ class _QrScannerWidgetState extends State<QrScannerWidget> with SingleTickerProv
     _scanAnimation = Tween<double>(begin: 0.1, end: 0.9).animate(
       CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
     );
+
+    _scannerController = MobileScannerController(
+      formats: const [BarcodeFormat.qrCode],
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      facing: CameraFacing.back,
+      torchEnabled: false,
+    );
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _animController.dispose();
     _pasteController.dispose();
+    _scannerController.dispose();
     super.dispose();
+  }
+
+  void _handleBarcodeDetected(BarcodeCapture capture) {
+    if (_hasScanned) return;
+    for (final barcode in capture.barcodes) {
+      final val = barcode.rawValue;
+      if (val != null && val.trim().isNotEmpty) {
+        _hasScanned = true;
+        HapticEngine.medium();
+        widget.onScanned(val.trim());
+
+        // Cooldown timer in case pairing fails so user can re-scan
+        _cooldownTimer?.cancel();
+        _cooldownTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) {
+            setState(() {
+              _hasScanned = false;
+            });
+          }
+        });
+        break;
+      }
+    }
   }
 
   Future<void> _pasteFromClipboard() async {
@@ -46,8 +84,48 @@ class _QrScannerWidgetState extends State<QrScannerWidget> with SingleTickerProv
     if (data?.text != null && data!.text!.isNotEmpty) {
       HapticEngine.medium();
       _pasteController.text = data.text!;
-      widget.onScanned(data.text!);
+      widget.onScanned(data.text!.trim());
     }
+  }
+
+  Widget _buildErrorWidget(
+    BuildContext context,
+    MobileScannerException error,
+    Widget? child,
+  ) {
+    String message = 'Camera error';
+    if (error.errorCode == MobileScannerErrorCode.permissionDenied) {
+      message = 'Camera permission denied.\nPlease grant permission in App Settings or use Paste below.';
+    } else if (error.errorCode == MobileScannerErrorCode.unsupported) {
+      message = 'Camera scanning is not supported on this device.';
+    }
+
+    return Container(
+      color: AppColors.zinc900,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.videocam_off_rounded,
+              color: AppColors.neonCrimson,
+              size: 40,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.zinc300,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -57,118 +135,163 @@ class _QrScannerWidgetState extends State<QrScannerWidget> with SingleTickerProv
       children: [
         // Scanner Viewfinder Box
         Container(
-          width: 240,
-          height: 240,
-          margin: const EdgeInsets.symmetric(vertical: 12),
+          width: 250,
+          height: 250,
+          margin: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.6),
+            color: Colors.black,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.neonBlue, width: 2),
             boxShadow: [
               BoxShadow(
-                color: AppColors.neonBlue.withOpacity(0.15),
+                color: AppColors.neonBlue.withValues(alpha: 0.15),
                 blurRadius: 16,
                 spreadRadius: 2,
               )
             ],
           ),
-          child: Stack(
-            children: [
-              // Corner Accents
-              Positioned(
-                top: 8,
-                left: 8,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: AppColors.neonBlue, width: 3),
-                      left: BorderSide(color: AppColors.neonBlue, width: 3),
-                    ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Stack(
+              children: [
+                // Live Mobile Scanner Preview
+                Positioned.fill(
+                  child: MobileScanner(
+                    controller: _scannerController,
+                    onDetect: _handleBarcodeDetected,
+                    errorBuilder: _buildErrorWidget,
                   ),
                 ),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: AppColors.neonBlue, width: 3),
-                      right: BorderSide(color: AppColors.neonBlue, width: 3),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 8,
-                left: 8,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: AppColors.neonBlue, width: 3),
-                      left: BorderSide(color: AppColors.neonBlue, width: 3),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 8,
-                right: 8,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: AppColors.neonBlue, width: 3),
-                      right: BorderSide(color: AppColors.neonBlue, width: 3),
-                    ),
-                  ),
-                ),
-              ),
 
-              // Animated Scanning Line
-              AnimatedBuilder(
-                animation: _scanAnimation,
-                builder: (context, child) {
-                  return Align(
-                    alignment: Alignment(0, (_scanAnimation.value * 2) - 1),
-                    child: Container(
-                      height: 2,
-                      width: 200,
-                      decoration: BoxDecoration(
-                        color: AppColors.neonBlue,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.neonBlue.withOpacity(0.8),
-                            blurRadius: 8,
-                            spreadRadius: 2,
-                          ),
-                        ],
+                // Corner Accents
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: AppColors.neonBlue, width: 3),
+                        left: BorderSide(color: AppColors.neonBlue, width: 3),
                       ),
                     ),
-                  );
-                },
-              ),
-
-              // Center QR Icon
-              const Center(
-                child: Icon(
-                  Icons.qr_code_scanner_rounded,
-                  color: AppColors.zinc700,
-                  size: 72,
+                  ),
                 ),
-              ),
-            ],
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: AppColors.neonBlue, width: 3),
+                        right: BorderSide(color: AppColors.neonBlue, width: 3),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 8,
+                  left: 8,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.neonBlue, width: 3),
+                        left: BorderSide(color: AppColors.neonBlue, width: 3),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 8,
+                  right: 8,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.neonBlue, width: 3),
+                        right: BorderSide(color: AppColors.neonBlue, width: 3),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Animated Scanning Line
+                AnimatedBuilder(
+                  animation: _scanAnimation,
+                  builder: (context, child) {
+                    return Align(
+                      alignment: Alignment(0, (_scanAnimation.value * 2) - 1),
+                      child: Container(
+                        height: 2,
+                        width: 210,
+                        decoration: BoxDecoration(
+                          color: AppColors.neonBlue,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.neonBlue.withValues(alpha: 0.8),
+                              blurRadius: 8,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ),
 
-        const SizedBox(height: 8),
+        // Controls bar (Torch & Flip Camera)
+        ValueListenableBuilder<MobileScannerState>(
+          valueListenable: _scannerController,
+          builder: (context, state, child) {
+            if (!state.isInitialized || !state.isRunning) {
+              return const SizedBox.shrink();
+            }
+
+            final isTorchOn = state.torchState == TorchState.on;
+            final canSwitch = (state.availableCameras ?? 0) > 1;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: isTorchOn ? 'Turn Flash Off' : 'Turn Flash On',
+                    icon: Icon(
+                      isTorchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                      color: isTorchOn ? AppColors.neonAmber : AppColors.zinc400,
+                      size: 20,
+                    ),
+                    onPressed: () => _scannerController.toggleTorch(),
+                  ),
+                  if (canSwitch) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Switch Camera',
+                      icon: const Icon(
+                        Icons.flip_camera_ios_rounded,
+                        color: AppColors.zinc400,
+                        size: 20,
+                      ),
+                      onPressed: () => _scannerController.switchCamera(),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+
         const Text(
           'Point camera at the QR code on PC App',
           style: TextStyle(color: AppColors.zinc400, fontSize: 13),
@@ -186,7 +309,8 @@ class _QrScannerWidgetState extends State<QrScannerWidget> with SingleTickerProv
             foregroundColor: AppColors.textPrimary,
             side: const BorderSide(color: AppColors.zinc800),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
       ],

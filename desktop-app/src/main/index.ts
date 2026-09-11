@@ -118,8 +118,7 @@ async function createWindow() {
 
   win.once('ready-to-show', () => {
     positionWindowBottomRight(win);
-    win?.show();
-    win?.focus();
+    // Silent start in system traybar - do not show window until user clicks tray icon
   });
 
   win.on('show', () => {
@@ -411,6 +410,7 @@ function setupIpcHandlers() {
     app.setLoginItemSettings({
       openAtLogin: enable,
       openAsHidden: true,
+      args: ['--hidden'],
     });
     return app.getLoginItemSettings().openAtLogin;
   });
