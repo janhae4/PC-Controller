@@ -93,16 +93,22 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
     MobileScannerException error,
     Widget? child,
   ) {
-    String message = 'Camera error';
+    String title = 'Camera error';
+    String detail = error.errorDetails?.message ?? '';
+
     if (error.errorCode == MobileScannerErrorCode.permissionDenied) {
-      message = 'Camera permission denied.\nPlease grant permission in App Settings or use Paste below.';
+      title = 'Camera permission denied';
+      detail = 'Please allow Camera permission in your phone Settings.';
     } else if (error.errorCode == MobileScannerErrorCode.unsupported) {
-      message = 'Camera scanning is not supported on this device.';
+      title = 'Camera unsupported';
+      detail = 'Camera scanning is not supported on this device.';
+    } else if (detail.isEmpty) {
+      detail = 'Code: ${error.errorCode.name}';
     }
 
     return Container(
       color: AppColors.zinc900,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -110,16 +116,40 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
             const Icon(
               Icons.videocam_off_rounded,
               color: AppColors.neonCrimson,
-              size: 40,
+              size: 36,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
-              message,
+              title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: AppColors.zinc300,
-                fontSize: 12,
-                height: 1.4,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              detail,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.zinc400,
+                fontSize: 11,
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              onPressed: () {
+                _scannerController.start();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 14),
+              label: const Text('Retry Camera', style: TextStyle(fontSize: 12)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.zinc800,
+                foregroundColor: AppColors.neonBlue,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ],
