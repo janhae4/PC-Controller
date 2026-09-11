@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/security/token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/haptic_engine.dart';
+import '../../../../core/config/app_config.dart';
 import '../controllers/settings_controller.dart';
 
 /// Clean, standard selection-based Settings Screen (iOS / Material design pattern).
@@ -384,15 +385,16 @@ class SettingsScreen extends ConsumerWidget {
           // 5. System Info
           const _SettingsSectionHeader(title: 'SYSTEM & DIAGNOSTICS'),
           const SizedBox(height: 6),
-          const _SettingsCard(
+          _SettingsCard(
             children: [
               _SettingsInfoRow(
-                  title: 'App Version', value: 'v1.0.0 (Build 2026.09)'),
-              _SettingsDivider(),
-              _SettingsInfoRow(
+                  title: 'App Version',
+                  value: 'v${AppConfig.appVersion} (Build ${AppConfig.buildNumber})'),
+              const _SettingsDivider(),
+              const _SettingsInfoRow(
                   title: 'Transport', value: 'WebSocket LAN (:8080)'),
-              _SettingsDivider(),
-              _SettingsInfoRow(
+              const _SettingsDivider(),
+              const _SettingsInfoRow(
                   title: 'Auth Protocol', value: 'In-Band PIN (SHA-256)'),
             ],
           ),

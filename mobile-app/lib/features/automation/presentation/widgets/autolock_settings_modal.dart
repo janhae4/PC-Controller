@@ -64,6 +64,8 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                     const SizedBox(width: 10),
                     const Text(
                       'Departure Auto-Lock',
+                      maxLines: 2,
+                      overflow:  TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 18,

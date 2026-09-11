@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../features/discovery/presentation/controllers/discovery_controller.dart';
+import '../config/app_config.dart';
 
 class MobileUpdateInfo {
   final bool hasUpdate;
@@ -37,7 +38,7 @@ final mobileUpdateProvider = FutureProvider.autoDispose<MobileUpdateInfo?>((ref)
 });
 
 class MobileUpdateService {
-  static const String currentVersion = '1.0.0';
+  static const String currentVersion = AppConfig.appVersion;
   static const String githubRepo = 'janhae4/PC-Controller';
 
   static bool isNewerVersion(String remote, String local) {

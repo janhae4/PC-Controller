@@ -380,19 +380,7 @@ class DashboardScreen extends ConsumerWidget {
                               blurRadius: 6),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'ws://${state.hostName.isNotEmpty ? state.hostName : '127.0.0.1'}:8080',
-                      style: TextStyle(
-                        color: isOnline
-                            ? AppColors.neonEmeraldGlow
-                            : AppColors.zinc400,
-                        fontSize: 11,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    ),                    
                   ],
                 ),
                 Container(

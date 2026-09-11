@@ -71,23 +71,25 @@ class _QrPairingModalState extends ConsumerState<QrPairingModal> {
                           color: AppColors.neonBlue, size: 22),
                     ),
                     const SizedBox(width: 10),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Scan PC QR Code',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Scan PC QR Code',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'Automatic IP & PIN Configuration',
-                          style:
-                              TextStyle(color: AppColors.zinc400, fontSize: 12),
-                        ),
-                      ],
+                          Text(
+                            'Automatic IP & PIN Configuration',
+                            style: TextStyle(
+                                color: AppColors.zinc400, fontSize: 10),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

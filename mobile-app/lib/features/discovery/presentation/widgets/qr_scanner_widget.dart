@@ -40,7 +40,6 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
     );
 
     _scannerController = MobileScannerController(
-      formats: const [BarcodeFormat.qrCode],
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
       torchEnabled: false,
@@ -56,22 +55,33 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
     super.dispose();
   }
 
+  bool _isLocked = false;
+
   void _handleBarcodeDetected(BarcodeCapture capture) {
-    if (_hasScanned) return;
+    if (_hasScanned || _isLocked) return;
     for (final barcode in capture.barcodes) {
       final val = barcode.rawValue;
       if (val != null && val.trim().isNotEmpty) {
         _hasScanned = true;
+        setState(() {
+          _isLocked = true;
+        });
+
         HapticEngine.medium();
+        _animController.stop();
+        _scannerController.stop(); // Dừng camera ngay lập tức để người dùng hạ điện thoại xuống
         widget.onScanned(val.trim());
 
-        // Cooldown timer in case pairing fails so user can re-scan
+        // Cooldown timer: nếu pairing thất bại thì sau 4 giây tự động mở lại camera để quét lại
         _cooldownTimer?.cancel();
-        _cooldownTimer = Timer(const Duration(seconds: 3), () {
+        _cooldownTimer = Timer(const Duration(seconds: 4), () {
           if (mounted) {
             setState(() {
               _hasScanned = false;
+              _isLocked = false;
             });
+            _animController.repeat(reverse: true);
+            _scannerController.start();
           }
         });
         break;
@@ -251,29 +261,73 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
                   ),
                 ),
 
-                // Animated Scanning Line
-                AnimatedBuilder(
-                  animation: _scanAnimation,
-                  builder: (context, child) {
-                    return Align(
-                      alignment: Alignment(0, (_scanAnimation.value * 2) - 1),
-                      child: Container(
-                        height: 2,
-                        width: 210,
-                        decoration: BoxDecoration(
-                          color: AppColors.neonBlue,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.neonBlue.withValues(alpha: 0.8),
-                              blurRadius: 8,
-                              spreadRadius: 2,
-                            ),
-                          ],
+                // Animated Scanning Line (chỉ hiện khi chưa lock)
+                if (!_isLocked)
+                  AnimatedBuilder(
+                    animation: _scanAnimation,
+                    builder: (context, child) {
+                      return Align(
+                        alignment: Alignment(0, (_scanAnimation.value * 2) - 1),
+                        child: Container(
+                          height: 2,
+                          width: 210,
+                          decoration: BoxDecoration(
+                            color: AppColors.neonBlue,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.neonBlue.withValues(alpha: 0.8),
+                                blurRadius: 8,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
                         ),
+                      );
+                    },
+                  ),
+
+                // Overlay Target Acquired khi quét trúng
+                if (_isLocked)
+                  Container(
+                    color: Colors.black.withValues(alpha: 0.75),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.neonEmerald.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.neonEmerald, width: 2),
+                            ),
+                            child: const Icon(
+                              Icons.check_circle_rounded,
+                              color: AppColors.neonEmerald,
+                              size: 40,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'QR Code Captured!',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Connecting to PC...',
+                            style: TextStyle(
+                              color: AppColors.zinc400,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
               ],
             ),
           ),

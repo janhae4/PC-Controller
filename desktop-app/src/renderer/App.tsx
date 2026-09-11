@@ -459,9 +459,14 @@ export default function App() {
   };
 
   const handleToggleStartup = async (enable: boolean) => {
+    setDesktopSettings((prev) => ({ ...prev, openAtLogin: enable }));
     if (electron && typeof electron.setStartupSetting === 'function') {
-      const updated = await electron.setStartupSetting(enable);
-      setDesktopSettings((prev) => ({ ...prev, openAtLogin: updated }));
+      try {
+        const updated = await electron.setStartupSetting(enable);
+        setDesktopSettings((prev) => ({ ...prev, openAtLogin: updated }));
+      } catch (err) {
+        console.error('Failed to set startup setting:', err);
+      }
     }
   };
 
@@ -852,9 +857,9 @@ export default function App() {
               </div>
 
               {/* Start with Windows Toggle */}
-              <div className="flex items-center justify-between">
+              <label className="flex items-center justify-between cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Start with Windows</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Start with Windows</div>
                   <div className="text-[10.5px] text-zinc-400">Launch minimized on PC boot</div>
                 </div>
                 <input
@@ -863,12 +868,12 @@ export default function App() {
                   onChange={(e) => handleToggleStartup(e.target.checked)}
                   className="w-4 h-4 accent-cyan-500 cursor-pointer"
                 />
-              </div>
+              </label>
 
               {/* Minimize to Tray Toggle */}
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+              <label className="flex items-center justify-between pt-2 border-t border-zinc-800/80 cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Minimize on Close [X]</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Minimize on Close [X]</div>
                   <div className="text-[10.5px] text-zinc-400">Keep running in system tray</div>
                 </div>
                 <input
@@ -877,7 +882,7 @@ export default function App() {
                   onChange={(e) => handleToggleSetting('minimizeToTrayOnClose', e.target.checked)}
                   className="w-4 h-4 accent-cyan-500 cursor-pointer"
                 />
-              </div>
+              </label>
             </div>
 
             {/* Group 2: Security & Pairing */}
@@ -887,9 +892,9 @@ export default function App() {
               </div>
 
               {/* Trust Paired Devices Toggle */}
-              <div className="flex items-center justify-between">
+              <label className="flex items-center justify-between cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Remember Paired Devices</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Remember Paired Devices</div>
                   <div className="text-[10.5px] text-zinc-400">
                     {desktopSettings.trustPairedDevices
                       ? 'Connected phones reconnect without PIN (New phones need PIN)'
@@ -902,7 +907,7 @@ export default function App() {
                   onChange={(e) => handleToggleSetting('trustPairedDevices', e.target.checked)}
                   className="w-4 h-4 accent-cyan-500 cursor-pointer"
                 />
-              </div>
+              </label>
 
               {/* Remembered Devices Count & Revoke */}
               <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
@@ -921,9 +926,9 @@ export default function App() {
               </div>
 
               {/* Require Approval Modal */}
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+              <label className="flex items-center justify-between pt-2 border-t border-zinc-800/80 cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Require Pairing Approval</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Require Pairing Approval</div>
                   <div className="text-[10.5px] text-zinc-400">Show modal popup on PC when new phone pairs</div>
                 </div>
                 <input
@@ -932,7 +937,7 @@ export default function App() {
                   onChange={(e) => handleToggleSetting('requirePairingApproval', e.target.checked)}
                   className="w-4 h-4 accent-emerald-500 cursor-pointer"
                 />
-              </div>
+              </label>
 
               {/* Auto PIN Rotation */}
               <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
@@ -959,9 +964,9 @@ export default function App() {
               </div>
 
               {/* Privacy Mode */}
-              <div className="flex items-center justify-between">
+              <label className="flex items-center justify-between cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Privacy Mode</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Privacy Mode</div>
                   <div className="text-[10.5px] text-zinc-400">Mask window titles in telemetry stream</div>
                 </div>
                 <input
@@ -970,12 +975,12 @@ export default function App() {
                   onChange={(e) => handleToggleSetting('privacyMode', e.target.checked)}
                   className="w-4 h-4 accent-cyan-500 cursor-pointer"
                 />
-              </div>
+              </label>
 
               {/* Allow System / Win Keys */}
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+              <label className="flex items-center justify-between pt-2 border-t border-zinc-800/80 cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Allow System / Win Keys</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Allow System / Win Keys</div>
                   <div className="text-[10.5px] text-zinc-400">Allow remote Win key & OS shortcuts</div>
                 </div>
                 <input
@@ -984,12 +989,12 @@ export default function App() {
                   onChange={(e) => handleToggleSetting('allowSystemKeys', e.target.checked)}
                   className="w-4 h-4 accent-amber-500 cursor-pointer"
                 />
-              </div>
+              </label>
 
               {/* Allow Clipboard Sync */}
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+              <label className="flex items-center justify-between pt-2 border-t border-zinc-800/80 cursor-pointer group select-none">
                 <div>
-                  <div className="font-semibold text-zinc-200">Remote Clipboard Sync</div>
+                  <div className="font-semibold text-zinc-200 group-hover:text-white transition-colors">Remote Clipboard Sync</div>
                   <div className="text-[10.5px] text-zinc-400">Allow reading & writing PC clipboard</div>
                 </div>
                 <input
@@ -998,7 +1003,7 @@ export default function App() {
                   onChange={(e) => handleToggleSetting('allowClipboardSync', e.target.checked)}
                   className="w-4 h-4 accent-emerald-500 cursor-pointer"
                 />
-              </div>
+              </label>
             </div>
 
             {/* Group 4: Server Diagnostic & Auto-Updater */}

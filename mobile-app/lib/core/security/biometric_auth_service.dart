@@ -9,13 +9,13 @@ class BiometricAuthService {
   BiometricAuthService({LocalAuthentication? auth})
       : _auth = auth ?? LocalAuthentication();
 
-  /// Checks if the device has biometric hardware and enrolled biometrics
+  /// Checks if the device supports biometric or local device authentication (PIN, Pattern, Passcode)
   Future<bool> canAuthenticate() async {
     try {
       final isSupported = await _auth.isDeviceSupported();
       final canCheck = await _auth.canCheckBiometrics;
-      return isSupported && canCheck;
-    } catch (_) {
+      return isSupported || canCheck;
+    } catch (e) {
       return false;
     }
   }
@@ -28,7 +28,7 @@ class BiometricAuthService {
     try {
       final canAuth = await canAuthenticate();
       if (!canAuth) {
-        // If hardware/enrolled biometrics are unavailable on the device, allow operation
+        // If hardware/enrolled biometrics and passcode are unavailable on the device, allow operation
         return true;
       }
 
@@ -36,11 +36,11 @@ class BiometricAuthService {
         localizedReason: reason,
         options: AuthenticationOptions(
           biometricOnly: biometricOnly,
-          sensitiveTransaction: true,
           stickyAuth: true,
+          useErrorDialogs: true,
         ),
       );
-    } on PlatformException {
+    } on PlatformException catch (e) {
       return false;
     } catch (_) {
       return false;

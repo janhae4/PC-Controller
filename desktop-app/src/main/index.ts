@@ -18,10 +18,11 @@ import { TrayManager } from './tray';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PORT = 8080;
-const VERSION = '1.0.0';
+const VERSION = app.getVersion() || '1.0.0';
 
 // Desktop Application Settings State
 const desktopSettings = {
+  openAtLogin: false,
   minimizeToTrayOnClose: true,
   requirePairingApproval: true,
   trustPairedDevices: true,
@@ -384,11 +385,28 @@ function setupIpcHandlers() {
     app.quit();
   });
 
+  const STARTUP_ARGS = ['--hidden'];
+
+  function getStartupLoginItemSettings(): boolean {
+    try {
+      const loginItem = app.getLoginItemSettings({
+        path: process.execPath,
+        args: STARTUP_ARGS,
+      });
+      if (!app.isPackaged) {
+        return desktopSettings.openAtLogin;
+      }
+      return loginItem.openAtLogin;
+    } catch (err) {
+      console.warn('Failed to getLoginItemSettings:', err);
+      return desktopSettings.openAtLogin;
+    }
+  }
+
   // Windows Startup & Desktop Settings IPC
   ipcMain.handle('get-desktop-settings', () => {
-    const loginItem = app.getLoginItemSettings();
     return {
-      openAtLogin: loginItem.openAtLogin,
+      openAtLogin: getStartupLoginItemSettings(),
       minimizeToTrayOnClose: desktopSettings.minimizeToTrayOnClose,
       requirePairingApproval: desktopSettings.requirePairingApproval,
       trustPairedDevices: desktopSettings.trustPairedDevices,
@@ -404,15 +422,21 @@ function setupIpcHandlers() {
     const parsed = SetStartupSettingSchema.safeParse(payload);
     if (!parsed.success) {
       console.warn('[IPC Security 🛡️] Invalid payload on "set-startup-setting":', parsed.error.issues);
-      return app.getLoginItemSettings().openAtLogin;
+      return getStartupLoginItemSettings();
     }
     const enable = parsed.data;
-    app.setLoginItemSettings({
-      openAtLogin: enable,
-      openAsHidden: true,
-      args: ['--hidden'],
-    });
-    return app.getLoginItemSettings().openAtLogin;
+    desktopSettings.openAtLogin = enable;
+    try {
+      app.setLoginItemSettings({
+        openAtLogin: enable,
+        openAsHidden: true,
+        path: process.execPath,
+        args: STARTUP_ARGS,
+      });
+    } catch (err) {
+      console.warn('Failed to setLoginItemSettings:', err);
+    }
+    return getStartupLoginItemSettings();
   });
 
   ipcMain.handle('set-desktop-config', (_, payload: unknown) => {

@@ -38,7 +38,13 @@ jobs:
 
       - name: Build and Package Desktop App
         working-directory: desktop-app
-        run: pnpm run package:app
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}' } else { '${{ github.event.inputs.version }}' }
+          if (-not $tag) { $tag = "v1.0.0" }
+          $cleanVer = $tag.TrimStart('v')
+          npm version $cleanVer --no-git-tag-version
+          pnpm run package:app
 
       - name: Archive Desktop Release (ZIP)
         shell: pwsh
@@ -79,10 +85,31 @@ jobs:
       - name: Run Tests
         working-directory: mobile-app
         run: flutter test
-
-      - name: Build Android Release APK
+      
+      - name: Decode Keystore
         working-directory: mobile-app
-        run: flutter build apk --release --obfuscate --split-debug-info=./symbols/android
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
+          echo "storeFile=upload-keystore.jks" > android/key.properties
+          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" >> android/key.properties
+          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
+          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
+
+      - name: Build Android Release APK with Dynamic Tag Version
+        working-directory: mobile-app
+        run: |
+          TAG="${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.version }}"
+          if [ -z "$TAG" ]; then TAG="v1.0.0"; fi
+          VERSION="${TAG#v}"
+          echo "🚀 Building Mobile App for Version: $VERSION (Build: ${{ github.run_number }})"
+          flutter build apk --release \
+            --build-name="$VERSION" \
+            --build-number="${{ github.run_number }}" \
+            --dart-define=APP_VERSION="$VERSION" \
+            --dart-define=BUILD_NUMBER="${{ github.run_number }}" \
+            --obfuscate \
+            --split-debug-info=./symbols/android \
+            --strip
 
       - name: Rename APK for Distribution
         run: |
