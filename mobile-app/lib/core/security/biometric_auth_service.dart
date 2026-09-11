@@ -54,6 +54,27 @@ class BiometricAuthService {
     );
   }
 
+  /// Specific protection for Sleep Mode
+  Future<bool> authenticateSleep() async {
+    return authenticate(
+      reason: 'Confirm your biometric identity to put the PC to sleep.',
+    );
+  }
+
+  /// Specific protection for Lock Workstation
+  Future<bool> authenticateLock() async {
+    return authenticate(
+      reason: 'Confirm your biometric identity to lock the PC workstation.',
+    );
+  }
+
+  /// Specific protection for Power Actions (Shutdown, Sleep, Lock, Timer)
+  Future<bool> authenticatePowerAction(String actionName) async {
+    return authenticate(
+      reason: 'Confirm your biometric identity to execute $actionName on the PC.',
+    );
+  }
+
   /// Specific protection for Live Screen Preview
   Future<bool> authenticateLiveScreenPreview() async {
     return authenticate(

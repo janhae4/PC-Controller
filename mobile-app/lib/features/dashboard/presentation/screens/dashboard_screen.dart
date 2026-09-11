@@ -17,6 +17,18 @@ import '../../../trackpad/presentation/controllers/trackpad_controller.dart';
 import '../../../trackpad/presentation/widgets/trackpad_modal.dart';
 import '../../../trackpad/presentation/widgets/remote_keyboard_modal.dart';
 
+enum PowerAction {
+  lock('Lock', Icons.lock_rounded, AppColors.neonBlue),
+  sleep('Sleep', Icons.nightlight_round, AppColors.neonAmber),
+  shutdown('Shutdown', Icons.power_settings_new_rounded, AppColors.neonCrimson);
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  const PowerAction(this.label, this.icon, this.color);
+}
+
 /// Stream Deck Controller Dashboard Screen with Media Controls, Audio Output switcher, and compact Power Row.
 class DashboardScreen extends ConsumerWidget {
   final VoidCallback onDisconnect;
@@ -26,7 +38,8 @@ class DashboardScreen extends ConsumerWidget {
     required this.onDisconnect,
   });
 
-  void _confirmShutdown(BuildContext context, WidgetRef ref, DashboardController controller) {
+  void _confirmAction(BuildContext context, WidgetRef ref,
+      DashboardController controller, PowerAction action) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -35,33 +48,51 @@ class DashboardScreen extends ConsumerWidget {
           borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppColors.zinc800),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.power_settings_new_rounded, color: AppColors.neonCrimson, size: 24),
-            SizedBox(width: 8),
-            Text('Shutdown PC?', style: TextStyle(color: AppColors.textPrimary)),
+            Icon(action.icon,
+                color: action.color, size: 24),
+            const SizedBox(width: 8),
+            Text('${action.label} PC?',
+                style: const TextStyle(color: AppColors.textPrimary)),
           ],
         ),
-        content: const Text(
-          'Are you sure you want to turn off the PC immediately? On-device biometric verification (Face ID / Fingerprint) is required.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        content: Text(
+          'Are you sure you want to ${action.label.toLowerCase()} the PC immediately? On-device biometric verification (Face ID / Fingerprint) is required.',
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.zinc400)),
+            child: const Text('Cancel',
+                style: TextStyle(color: AppColors.zinc400)),
           ),
           ElevatedButton.icon(
             onPressed: () async {
               Navigator.of(ctx).pop();
               final bioAuth = ref.read(biometricAuthServiceProvider);
-              final authenticated = await bioAuth.authenticateShutdown();
+              final authenticated = switch (action) {
+                PowerAction.lock => await bioAuth.authenticateLock(),
+                PowerAction.sleep => await bioAuth.authenticateSleep(),
+                PowerAction.shutdown => await bioAuth.authenticateShutdown(),
+              };
               if (authenticated) {
-                controller.shutdownWorkstation(delaySeconds: 0, force: false);
+                switch (action) {
+                  case PowerAction.lock:
+                    controller.lockWorkstation();
+                    break;
+                  case PowerAction.sleep:
+                    controller.sleepWorkstation();
+                    break;
+                  case PowerAction.shutdown:
+                    controller.shutdownWorkstation(delaySeconds: 0, force: false);
+                    break;
+                }
               } else if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Biometric authentication failed. Shutdown aborted.'),
+                  SnackBar(
+                    content: Text(
+                        'Biometric authentication failed. ${action.label} aborted.'),
                     backgroundColor: AppColors.neonCrimson,
                   ),
                 );
@@ -69,10 +100,10 @@ class DashboardScreen extends ConsumerWidget {
             },
             icon: const Icon(Icons.fingerprint_rounded, size: 18),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neonCrimson,
+              backgroundColor: action.color,
               foregroundColor: Colors.white,
             ),
-            label: const Text('Verify & Shutdown'),
+            label: Text('Verify & ${action.label}'),
           ),
         ],
       ),
@@ -129,7 +160,8 @@ class DashboardScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.zinc400)),
+            child: const Text('Cancel',
+                style: TextStyle(color: AppColors.zinc400)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -149,7 +181,8 @@ class DashboardScreen extends ConsumerWidget {
               backgroundColor: AppColors.neonEmerald,
               foregroundColor: Colors.black,
             ),
-            child: const Text('Send Magic Packet', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Send Magic Packet',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -162,8 +195,9 @@ class DashboardScreen extends ConsumerWidget {
     final controller = ref.read(dashboardControllerProvider.notifier);
 
     final isOnline = state.connectionState == WsConnectionState.authenticated;
-    final isReconnecting = state.connectionState == WsConnectionState.reconnecting ||
-        state.connectionState == WsConnectionState.connecting;
+    final isReconnecting =
+        state.connectionState == WsConnectionState.reconnecting ||
+            state.connectionState == WsConnectionState.connecting;
 
     Color statusColor = AppColors.neonCrimson;
     String statusText = 'Disconnected';
@@ -197,7 +231,8 @@ class DashboardScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: AppColors.neonCyan.withOpacity(0.35)),
               ),
-              child: const Icon(Icons.radio, size: 13, color: AppColors.neonCyan),
+              child:
+                  const Icon(Icons.radio, size: 13, color: AppColors.neonCyan),
             ),
             const SizedBox(width: 7),
             const Flexible(
@@ -240,9 +275,10 @@ class DashboardScreen extends ConsumerWidget {
               state.scheduledPower != null && state.scheduledPower!.isActive
                   ? Icons.timer
                   : Icons.timer_outlined,
-              color: state.scheduledPower != null && state.scheduledPower!.isActive
-                  ? AppColors.neonAmber
-                  : AppColors.zinc400,
+              color:
+                  state.scheduledPower != null && state.scheduledPower!.isActive
+                      ? AppColors.neonAmber
+                      : AppColors.zinc400,
               size: 19,
             ),
             tooltip: 'Power Timer',
@@ -253,7 +289,8 @@ class DashboardScreen extends ConsumerWidget {
                 isTimerActive: state.scheduledPower?.isActive ?? false,
                 activeMode: state.scheduledPower?.mode,
                 remainingSeconds: state.scheduledPower?.remainingSeconds,
-                onSchedule: (mode, duration) => controller.schedulePower(mode, duration),
+                onSchedule: (mode, duration) =>
+                    controller.schedulePower(mode, duration),
                 onCancel: () => controller.cancelScheduledPower(),
               );
             },
@@ -263,8 +300,12 @@ class DashboardScreen extends ConsumerWidget {
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             icon: Icon(
-              state.isAutoLockArmed ? Icons.shield_rounded : Icons.shield_outlined,
-              color: state.isAutoLockArmed ? AppColors.neonCrimson : AppColors.zinc400,
+              state.isAutoLockArmed
+                  ? Icons.shield_rounded
+                  : Icons.shield_outlined,
+              color: state.isAutoLockArmed
+                  ? AppColors.neonCrimson
+                  : AppColors.zinc400,
               size: 19,
             ),
             tooltip: 'Auto-Lock Settings',
@@ -281,7 +322,8 @@ class DashboardScreen extends ConsumerWidget {
           IconButton(
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: const Icon(Icons.settings_outlined, color: AppColors.zinc400, size: 19),
+            icon: const Icon(Icons.settings_outlined,
+                color: AppColors.zinc400, size: 19),
             tooltip: 'Settings',
             onPressed: () {
               HapticEngine.light();
@@ -292,7 +334,8 @@ class DashboardScreen extends ConsumerWidget {
           IconButton(
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: const Icon(Icons.logout_rounded, color: AppColors.zinc400, size: 19),
+            icon: const Icon(Icons.logout_rounded,
+                color: AppColors.zinc400, size: 19),
             tooltip: 'Disconnect',
             onPressed: () {
               HapticEngine.light();
@@ -332,7 +375,9 @@ class DashboardScreen extends ConsumerWidget {
                         color: statusColor,
                         shape: BoxShape.circle,
                         boxShadow: [
-                          BoxShadow(color: statusColor.withOpacity(0.8), blurRadius: 6),
+                          BoxShadow(
+                              color: statusColor.withOpacity(0.8),
+                              blurRadius: 6),
                         ],
                       ),
                     ),
@@ -340,7 +385,9 @@ class DashboardScreen extends ConsumerWidget {
                     Text(
                       'ws://${state.hostName.isNotEmpty ? state.hostName : '127.0.0.1'}:8080',
                       style: TextStyle(
-                        color: isOnline ? AppColors.neonEmeraldGlow : AppColors.zinc400,
+                        color: isOnline
+                            ? AppColors.neonEmeraldGlow
+                            : AppColors.zinc400,
                         fontSize: 11,
                         fontFamily: 'monospace',
                         fontWeight: FontWeight.w600,
@@ -349,7 +396,8 @@ class DashboardScreen extends ConsumerWidget {
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     color: AppColors.darkSlot,
                     borderRadius: BorderRadius.circular(12),
@@ -357,7 +405,8 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.shield_rounded, size: 10.5, color: AppColors.neonCyan),
+                      const Icon(Icons.shield_rounded,
+                          size: 10.5, color: AppColors.neonCyan),
                       const SizedBox(width: 4),
                       Text(
                         isOnline ? 'TLS SECURE' : statusText.toUpperCase(),
@@ -377,7 +426,8 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // 1. Active Scheduled Power Countdown Progress Card (if active)
-          if (state.scheduledPower != null && state.scheduledPower!.isActive) ...[
+          if (state.scheduledPower != null &&
+              state.scheduledPower!.isActive) ...[
             PowerTimerProgressCard(
               scheduledPower: state.scheduledPower!,
               onCancel: () => controller.cancelScheduledPower(),
@@ -395,13 +445,15 @@ class DashboardScreen extends ConsumerWidget {
             onToggleLivePreview: (enabled) async {
               if (enabled) {
                 final bioAuth = ref.read(biometricAuthServiceProvider);
-                final authenticated = await bioAuth.authenticateLiveScreenPreview();
+                final authenticated =
+                    await bioAuth.authenticateLiveScreenPreview();
                 if (authenticated) {
                   controller.toggleLivePreview(true);
                 } else if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Biometric verification required to view Live Screen Preview.'),
+                      content: Text(
+                          'Biometric verification required to view Live Screen Preview.'),
                       backgroundColor: AppColors.neonCrimson,
                     ),
                   );
@@ -476,13 +528,15 @@ class DashboardScreen extends ConsumerWidget {
                     onTap: () async {
                       HapticEngine.selection();
                       final bioAuth = ref.read(biometricAuthServiceProvider);
-                      final authenticated = await bioAuth.authenticateRemoteKeyboard();
+                      final authenticated =
+                          await bioAuth.authenticateRemoteKeyboard();
                       if (authenticated && context.mounted) {
                         RemoteKeyboardModal.show(context);
                       } else if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Biometric verification required to open Remote Keyboard.'),
+                            content: Text(
+                                'Biometric verification required to open Remote Keyboard.'),
                             backgroundColor: AppColors.neonCrimson,
                           ),
                         );
@@ -498,12 +552,14 @@ class DashboardScreen extends ConsumerWidget {
                     accentColor: AppColors.neonEmerald,
                     onTap: () async {
                       HapticEngine.selection();
-                      final trackpadCtrl = ref.read(trackpadControllerProvider.notifier);
+                      final trackpadCtrl =
+                          ref.read(trackpadControllerProvider.notifier);
                       final ok = await trackpadCtrl.pastePhoneClipboardToPc();
                       if (ok && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Pasted phone clipboard directly to PC!'),
+                            content:
+                                Text('Pasted phone clipboard directly to PC!'),
                             backgroundColor: AppColors.neonEmerald,
                             duration: Duration(seconds: 1),
                           ),
@@ -525,8 +581,29 @@ class DashboardScreen extends ConsumerWidget {
           _PowerActionRow(
             controller: controller,
             scheduledPower: state.scheduledPower,
+            onLockTap: () =>
+                _confirmAction(context, ref, controller, PowerAction.lock),
+            onSleepTap: () =>
+                _confirmAction(context, ref, controller, PowerAction.sleep),
             onWolTap: () => _showWolDialog(context, controller),
-            onShutdownTap: () => _confirmShutdown(context, ref, controller),
+            onShutdownTap: () =>
+                _confirmAction(context, ref, controller, PowerAction.shutdown),
+            onScheduleTimer: (mode, duration) async {
+              final bioAuth = ref.read(biometricAuthServiceProvider);
+              final authenticated =
+                  await bioAuth.authenticatePowerAction('schedule $mode timer');
+              if (authenticated) {
+                controller.schedulePower(mode, duration);
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                        'Biometric authentication failed. Power timer aborted.'),
+                    backgroundColor: AppColors.neonCrimson,
+                  ),
+                );
+              }
+            },
           ),
 
           const SizedBox(height: 16),
@@ -551,7 +628,9 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                   child: Icon(
                     Icons.security_rounded,
-                    color: state.isAutoLockArmed ? AppColors.neonCrimson : AppColors.zinc500,
+                    color: state.isAutoLockArmed
+                        ? AppColors.neonCrimson
+                        : AppColors.zinc500,
                     size: 20,
                   ),
                 ),
@@ -561,9 +640,13 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        state.isAutoLockArmed ? 'Auto-Lock Active' : 'Auto-Lock Disabled',
+                        state.isAutoLockArmed
+                            ? 'Auto-Lock Active'
+                            : 'Auto-Lock Disabled',
                         style: TextStyle(
-                          color: state.isAutoLockArmed ? AppColors.neonCrimson : AppColors.textPrimary,
+                          color: state.isAutoLockArmed
+                              ? AppColors.neonCrimson
+                              : AppColors.textPrimary,
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                         ),
@@ -571,7 +654,8 @@ class DashboardScreen extends ConsumerWidget {
                       const SizedBox(height: 2),
                       const Text(
                         'Locks PC when Wi-Fi drops or departing',
-                        style: TextStyle(color: AppColors.zinc400, fontSize: 11),
+                        style:
+                            TextStyle(color: AppColors.zinc400, fontSize: 11),
                       ),
                     ],
                   ),
@@ -596,14 +680,20 @@ class DashboardScreen extends ConsumerWidget {
 class _PowerActionRow extends StatelessWidget {
   final DashboardController controller;
   final ScheduledPowerState? scheduledPower;
+  final VoidCallback onLockTap;
+  final VoidCallback onSleepTap;
   final VoidCallback onWolTap;
   final VoidCallback onShutdownTap;
+  final void Function(String mode, int durationSeconds) onScheduleTimer;
 
   const _PowerActionRow({
     required this.controller,
     required this.scheduledPower,
+    required this.onLockTap,
+    required this.onSleepTap,
     required this.onWolTap,
     required this.onShutdownTap,
+    required this.onScheduleTimer,
   });
 
   @override
@@ -623,7 +713,7 @@ class _PowerActionRow extends StatelessWidget {
             icon: Icons.lock_rounded,
             label: 'Lock',
             color: AppColors.neonBlue,
-            onTap: () => controller.lockWorkstation(),
+            onTap: onLockTap,
           ),
 
           // 2. Sleep PC
@@ -631,7 +721,7 @@ class _PowerActionRow extends StatelessWidget {
             icon: Icons.nightlight_round,
             label: 'Sleep',
             color: AppColors.neonAmber,
-            onTap: () => controller.sleepWorkstation(),
+            onTap: onSleepTap,
           ),
 
           // 3. Power Timer
@@ -648,8 +738,7 @@ class _PowerActionRow extends StatelessWidget {
                 isTimerActive: scheduledPower?.isActive ?? false,
                 activeMode: scheduledPower?.mode,
                 remainingSeconds: scheduledPower?.remainingSeconds,
-                onSchedule: (mode, duration) =>
-                    controller.schedulePower(mode, duration),
+                onSchedule: onScheduleTimer,
                 onCancel: () => controller.cancelScheduledPower(),
               );
             },
