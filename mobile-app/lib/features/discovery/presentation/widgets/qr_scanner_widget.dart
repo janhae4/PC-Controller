@@ -69,10 +69,9 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
 
         HapticEngine.medium();
         _animController.stop();
-        _scannerController.stop(); // Dừng camera ngay lập tức để người dùng hạ điện thoại xuống
+        _scannerController.stop();
         widget.onScanned(val.trim());
 
-        // Cooldown timer: nếu pairing thất bại thì sau 4 giây tự động mở lại camera để quét lại
         _cooldownTimer?.cancel();
         _cooldownTimer = Timer(const Duration(seconds: 4), () {
           if (mounted) {
@@ -103,9 +102,21 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
     MobileScannerException error,
     Widget? child,
   ) {
-    String title = 'Camera error';
     String detail = error.errorDetails?.message ?? '';
+    debugPrint('[QR Scanner] error: $detail (code: ${error.errorCode.name})');
 
+    // If the controller was already started during widget rebuild/remount, it is harmless:
+    if (detail.toLowerCase().contains('already started') || detail.toLowerCase().contains('already running')) {
+      return child ?? const Center(
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonBlue),
+        ),
+      );
+    }
+
+    String title = 'Camera error';
     if (error.errorCode == MobileScannerErrorCode.permissionDenied) {
       title = 'Camera permission denied';
       detail = 'Please allow Camera permission in your phone Settings.';
@@ -150,16 +161,21 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
             ),
             const SizedBox(height: 10),
             ElevatedButton.icon(
-              onPressed: () {
-                _scannerController.start();
+              onPressed: () async {
+                try {
+                  await _scannerController.stop();
+                  await _scannerController.start();
+                } catch (_) {}
               },
               icon: const Icon(Icons.refresh_rounded, size: 14),
               label: const Text('Retry Camera', style: TextStyle(fontSize: 12)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.zinc800,
                 foregroundColor: AppColors.neonBlue,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ],
@@ -275,7 +291,8 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
                             color: AppColors.neonBlue,
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.neonBlue.withValues(alpha: 0.8),
+                                color:
+                                    AppColors.neonBlue.withValues(alpha: 0.8),
                                 blurRadius: 8,
                                 spreadRadius: 2,
                               ),
@@ -297,9 +314,11 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.neonEmerald.withValues(alpha: 0.2),
+                              color:
+                                  AppColors.neonEmerald.withValues(alpha: 0.2),
                               shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.neonEmerald, width: 2),
+                              border: Border.all(
+                                  color: AppColors.neonEmerald, width: 2),
                             ),
                             child: const Icon(
                               Icons.check_circle_rounded,
@@ -352,8 +371,11 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
                   IconButton(
                     tooltip: isTorchOn ? 'Turn Flash Off' : 'Turn Flash On',
                     icon: Icon(
-                      isTorchOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                      color: isTorchOn ? AppColors.neonAmber : AppColors.zinc400,
+                      isTorchOn
+                          ? Icons.flash_on_rounded
+                          : Icons.flash_off_rounded,
+                      color:
+                          isTorchOn ? AppColors.neonAmber : AppColors.zinc400,
                       size: 20,
                     ),
                     onPressed: () => _scannerController.toggleTorch(),
