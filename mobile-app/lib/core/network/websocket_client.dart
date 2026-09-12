@@ -323,6 +323,14 @@ class WebSocketClient {
       );
     }
 
+    if (_state == WsConnectionState.authenticated) {
+      return const AuthResult(success: true, message: 'Already authenticated');
+    }
+
+    if (_state == WsConnectionState.authenticating && _pendingAuthCompleter != null) {
+      return _pendingAuthCompleter!.future;
+    }
+
     _token = token;
     _setState(WsConnectionState.authenticating);
     _pendingAuthCompleter = Completer<AuthResult>();
