@@ -90,11 +90,13 @@ export interface ElectronApi {
   checkForUpdates: () => Promise<UpdateInfoData>;
   downloadUpdate: (downloadUrl: string) => Promise<{ success: boolean; path?: string; error?: string }>;
   installUpdate: () => Promise<void>;
+  getLatestTelemetry: () => Promise<any>;
   onUpdateAvailable: (callback: (info: UpdateInfoData) => void) => () => void;
   onDownloadProgress: (callback: (progress: DownloadProgressData) => void) => () => void;
 }
 
 const api: ElectronApi = {
+  getLatestTelemetry: () => ipcRenderer.invoke('get-latest-telemetry'),
   getServerInfo: () => ipcRenderer.invoke('get-server-info'),
   getPin: () => ipcRenderer.invoke('get-pin'),
   regeneratePin: () => ipcRenderer.invoke('regenerate-pin'),

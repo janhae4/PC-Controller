@@ -102,7 +102,7 @@ export class UpdateService {
         hasUpdate,
         currentVersion: this.currentVersion,
         latestVersion: remoteTag.replace(/^v/, ''),
-        releaseNotes: release.body || 'New improvements and bug fixes.',
+        releaseNotes: (release.body as string).includes('Full Changelog') ? 'New improvements and bug fixes.' : release.body,
         downloadUrl,
         fileName,
         publishedAt: release.published_at,

@@ -39,7 +39,8 @@ class DiscoveryScreen extends ConsumerWidget {
     }
 
     // 2. Otherwise (Manual IP entry without pre-shared fingerprint), execute Short Authentication String (SAS) verification
-    final fp = await controller.probeDeviceTlsFingerprint(device.ip, device.port);
+    final fp =
+        await controller.probeDeviceTlsFingerprint(device.ip, device.port);
     if (!context.mounted) return;
 
     if (fp != null && fp.isNotEmpty) {
@@ -65,7 +66,8 @@ class DiscoveryScreen extends ConsumerWidget {
         onDeclined: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Safety Code mismatch. Connection aborted for security.'),
+              content: Text(
+                  'Safety Code mismatch. Connection aborted for security.'),
               backgroundColor: AppColors.neonCrimson,
             ),
           );
@@ -74,7 +76,8 @@ class DiscoveryScreen extends ConsumerWidget {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Cannot reach PC at ${device.ip}:${device.port}. Ensure PC App is running.'),
+          content: Text(
+              'Cannot reach PC at ${device.ip}:${device.port}. Ensure PC App is running.'),
           backgroundColor: AppColors.neonCrimson,
         ),
       );
@@ -97,7 +100,11 @@ class DiscoveryScreen extends ConsumerWidget {
           children: [
             Icon(Icons.lan_rounded, color: AppColors.neonBlue, size: 22),
             SizedBox(width: 8),
-            Text('Connect by IP', style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+            Text('Connect by IP',
+                style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
@@ -149,7 +156,8 @@ class DiscoveryScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.zinc400)),
+            child: const Text('Cancel',
+                style: TextStyle(color: AppColors.zinc400)),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -171,16 +179,19 @@ class DiscoveryScreen extends ConsumerWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.neonBlue,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
-            child: const Text('Connect', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Connect',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  void _showForgetDialog(BuildContext context, WidgetRef ref, String hostName, String host) {
+  void _showForgetDialog(
+      BuildContext context, WidgetRef ref, String hostName, String host) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -189,7 +200,9 @@ class DiscoveryScreen extends ConsumerWidget {
           borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: AppColors.zinc800),
         ),
-        title: const Text('Forget PC?', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
+        title: const Text('Forget PC?',
+            style: TextStyle(
+                color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
         content: Text(
           'Remove saved connection and authentication token for "$hostName"?',
           style: const TextStyle(color: AppColors.zinc400, fontSize: 13),
@@ -197,17 +210,21 @@ class DiscoveryScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.zinc400)),
+            child: const Text('Cancel',
+                style: TextStyle(color: AppColors.zinc400)),
           ),
           ElevatedButton(
             onPressed: () {
-              ref.read(discoveryControllerProvider.notifier).forgetRecentDevice();
+              ref
+                  .read(discoveryControllerProvider.notifier)
+                  .forgetRecentDevice();
               Navigator.of(ctx).pop();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.neonCrimson,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Forget'),
           ),
@@ -242,7 +259,8 @@ class DiscoveryScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                 sliver: SliverToBoxAdapter(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: AppColors.zinc850,
                       borderRadius: BorderRadius.circular(14),
@@ -260,9 +278,12 @@ class DiscoveryScreen extends ConsumerWidget {
                                 decoration: BoxDecoration(
                                   color: AppColors.neonCyan.withOpacity(0.12),
                                   borderRadius: BorderRadius.circular(7),
-                                  border: Border.all(color: AppColors.neonCyan.withOpacity(0.35)),
+                                  border: Border.all(
+                                      color:
+                                          AppColors.neonCyan.withOpacity(0.35)),
                                 ),
-                                child: const Icon(Icons.radio, size: 14, color: AppColors.neonCyan),
+                                child: const Icon(Icons.radio,
+                                    size: 14, color: AppColors.neonCyan),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -270,39 +291,21 @@ class DiscoveryScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Row(
-                                      children: [
-                                        const Flexible(
-                                          child: Text(
-                                            'PC CONTROLLER',
-                                            style: TextStyle(
-                                              color: AppColors.textPrimary,
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 0.5,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
+                                    const Row(children: [
+                                      Flexible(
+                                        flex: 8,
+                                        child: Text(
+                                          'PC CONTROLLER',
+                                          style: TextStyle(
+                                            color: AppColors.textPrimary,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.5,
                                           ),
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        const SizedBox(width: 5),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.zinc800,
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          child: const Text(
-                                            'v1.0.0',
-                                            style: TextStyle(
-                                              color: AppColors.zinc400,
-                                              fontSize: 8.5,
-                                              fontFamily: 'monospace',
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ]),
                                     const SizedBox(height: 2),
                                     Row(
                                       children: [
@@ -310,12 +313,15 @@ class DiscoveryScreen extends ConsumerWidget {
                                           width: 6,
                                           height: 6,
                                           decoration: BoxDecoration(
-                                            color: state.isScanning ? AppColors.neonCyan : AppColors.zinc600,
+                                            color: state.isScanning
+                                                ? AppColors.neonCyan
+                                                : AppColors.zinc600,
                                             shape: BoxShape.circle,
                                             boxShadow: state.isScanning
                                                 ? [
                                                     BoxShadow(
-                                                      color: AppColors.neonCyan.withOpacity(0.8),
+                                                      color: AppColors.neonCyan
+                                                          .withOpacity(0.8),
                                                       blurRadius: 4,
                                                     ),
                                                   ]
@@ -325,7 +331,9 @@ class DiscoveryScreen extends ConsumerWidget {
                                         const SizedBox(width: 5),
                                         Expanded(
                                           child: Text(
-                                            state.isScanning ? 'Scanning Wi-Fi...' : 'Ready to pair',
+                                            state.isScanning
+                                                ? 'Scanning Wi-Fi...'
+                                                : 'Ready to pair',
                                             style: const TextStyle(
                                               color: AppColors.zinc400,
                                               fontSize: 10.5,
@@ -343,9 +351,8 @@ class DiscoveryScreen extends ConsumerWidget {
                           ),
                         ),
 
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 12),
 
-                        // Quick Action Buttons
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -354,16 +361,15 @@ class DiscoveryScreen extends ConsumerWidget {
                               tooltip: 'Scan QR Code',
                               onTap: () {
                                 HapticEngine.medium();
-                                QrPairingModal.show(context, onSuccess: onConnected);
+                                QrPairingModal.show(context,
+                                    onSuccess: onConnected);
                               },
                             ),
-                            const SizedBox(width: 4),
                             _HeaderIconButton(
                               icon: Icons.add_rounded,
                               tooltip: 'Add by IP',
                               onTap: () => _showManualIpDialog(context, ref),
                             ),
-                            const SizedBox(width: 4),
                             _HeaderIconButton(
                               icon: Icons.refresh_rounded,
                               tooltip: 'Rescan Wi-Fi',
@@ -372,7 +378,6 @@ class DiscoveryScreen extends ConsumerWidget {
                                 controller.startDiscovery();
                               },
                             ),
-                            const SizedBox(width: 4),
                             _HeaderIconButton(
                               icon: Icons.settings_outlined,
                               tooltip: 'Settings',
@@ -388,21 +393,7 @@ class DiscoveryScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-
-              // 2. Update Available Banner (Checks PC Server & GitHub)
-              ref.watch(mobileUpdateProvider).when(
-                data: (info) {
-                  if (info != null && info.hasUpdate) {
-                    return SliverToBoxAdapter(
-                      child: UpdateBannerWidget(updateInfo: info),
-                    );
-                  }
-                  return const SliverToBoxAdapter(child: SizedBox.shrink());
-                },
-                loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
-                error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-              ),
-
+              
               // 3. Saved / Recent Workstation Hero Card
               if (state.lastPairedHost != null)
                 SliverPadding(
@@ -420,7 +411,8 @@ class DiscoveryScreen extends ConsumerWidget {
                           isConnecting: state.isConnecting,
                           onConnect: () async {
                             HapticEngine.medium();
-                            final success = await controller.reconnectSavedDevice();
+                            final success =
+                                await controller.reconnectSavedDevice();
                             if (success) {
                               onConnected();
                             } else if (context.mounted) {
@@ -462,14 +454,14 @@ class DiscoveryScreen extends ConsumerWidget {
                     children: [
                       const _SectionTitle(title: 'NEARBY COMPUTERS'),
                       const SizedBox(height: 8),
-
                       if (otherDevices.isNotEmpty) ...[
                         // Discovered Device Tiles
                         ...otherDevices.map((device) {
                           return _DiscoveredDeviceTile(
                             device: device,
                             onPairTap: () {
-                              _initiatePairingWithSasCheck(context, ref, device);
+                              _initiatePairingWithSasCheck(
+                                  context, ref, device);
                             },
                           );
                         }),
@@ -479,7 +471,8 @@ class DiscoveryScreen extends ConsumerWidget {
                           isScanning: state.isScanning,
                           onScanQrTap: () {
                             HapticEngine.medium();
-                            QrPairingModal.show(context, onSuccess: onConnected);
+                            QrPairingModal.show(context,
+                                onSuccess: onConnected);
                           },
                           onEnterIpTap: () => _showManualIpDialog(context, ref),
                         ),
@@ -499,16 +492,19 @@ class DiscoveryScreen extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: AppColors.neonCrimson.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.neonCrimson.withOpacity(0.35)),
+                        border: Border.all(
+                            color: AppColors.neonCrimson.withOpacity(0.35)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.info_outline_rounded, color: AppColors.neonCrimson, size: 18),
+                          const Icon(Icons.info_outline_rounded,
+                              color: AppColors.neonCrimson, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               state.errorMessage!,
-                              style: const TextStyle(color: AppColors.neonCrimson, fontSize: 12),
+                              style: const TextStyle(
+                                  color: AppColors.neonCrimson, fontSize: 12),
                             ),
                           ),
                         ],
@@ -593,7 +589,9 @@ class _RecentDeviceCard extends StatelessWidget {
                       ),
                       child: Icon(
                         Icons.desktop_windows_rounded,
-                        color: isDeviceOnline ? AppColors.neonEmerald : AppColors.zinc400,
+                        color: isDeviceOnline
+                            ? AppColors.neonEmerald
+                            : AppColors.zinc400,
                         size: 24,
                       ),
                     ),
@@ -605,13 +603,17 @@ class _RecentDeviceCard extends StatelessWidget {
                         width: 10,
                         height: 10,
                         decoration: BoxDecoration(
-                          color: isDeviceOnline ? AppColors.neonEmerald : AppColors.zinc600,
+                          color: isDeviceOnline
+                              ? AppColors.neonEmerald
+                              : AppColors.zinc600,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.zinc900, width: 2),
+                          border:
+                              Border.all(color: AppColors.zinc900, width: 2),
                           boxShadow: isDeviceOnline
                               ? [
                                   BoxShadow(
-                                    color: AppColors.neonEmerald.withOpacity(0.8),
+                                    color:
+                                        AppColors.neonEmerald.withOpacity(0.8),
                                     blurRadius: 6,
                                     spreadRadius: 1,
                                   ),
@@ -660,7 +662,8 @@ class _RecentDeviceCard extends StatelessWidget {
                   const SizedBox(
                     width: 32,
                     height: 32,
-                    child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.neonCyan),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.5, color: AppColors.neonCyan),
                   )
                 else
                   Row(
@@ -671,17 +674,21 @@ class _RecentDeviceCard extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.neonCyan,
                           foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                           elevation: 0,
                         ),
                         child: const Text(
                           'Connect',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.more_vert_rounded, color: AppColors.zinc500, size: 20),
+                        icon: const Icon(Icons.more_vert_rounded,
+                            color: AppColors.zinc500, size: 20),
                         onPressed: onForget,
                         tooltip: 'Forget Device',
                       ),
@@ -724,7 +731,8 @@ class _DiscoveredDeviceTile extends StatelessWidget {
               color: AppColors.zinc800,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.computer_rounded, color: AppColors.neonCyan, size: 20),
+            child: const Icon(Icons.computer_rounded,
+                color: AppColors.neonCyan, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -742,7 +750,10 @@ class _DiscoveredDeviceTile extends StatelessWidget {
                 ),
                 Text(
                   device.ip,
-                  style: const TextStyle(color: AppColors.zinc500, fontSize: 11, fontFamily: 'monospace'),
+                  style: const TextStyle(
+                      color: AppColors.zinc500,
+                      fontSize: 11,
+                      fontFamily: 'monospace'),
                 ),
               ],
             ),
@@ -759,7 +770,8 @@ class _DiscoveredDeviceTile extends StatelessWidget {
                 side: BorderSide(color: AppColors.neonCyan.withOpacity(0.4)),
               ),
             ),
-            child: const Text('Pair PIN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            child: const Text('Pair PIN',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
           ),
         ],
       ),
@@ -796,7 +808,10 @@ class _EmptyDiscoveryCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             isScanning ? 'Scanning local Wi-Fi...' : 'Ready to pair',
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           const Text(
@@ -812,11 +827,13 @@ class _EmptyDiscoveryCard extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: onScanQrTap,
               icon: const Icon(Icons.camera_alt_rounded, size: 18),
-              label: const Text('Scan QR Code', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              label: const Text('Scan QR Code',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.neonCyan,
                 foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
               ),
             ),
@@ -837,7 +854,8 @@ class _PulsingRadarIcon extends StatefulWidget {
   State<_PulsingRadarIcon> createState() => _PulsingRadarIconState();
 }
 
-class _PulsingRadarIconState extends State<_PulsingRadarIcon> with SingleTickerProviderStateMixin {
+class _PulsingRadarIconState extends State<_PulsingRadarIcon>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
@@ -906,7 +924,8 @@ class _PulsingRadarIconState extends State<_PulsingRadarIcon> with SingleTickerP
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: AppColors.neonCyan.withOpacity((1.0 - _controller.value) * 0.45),
+                      color: AppColors.neonCyan
+                          .withOpacity((1.0 - _controller.value) * 0.45),
                       width: 2,
                     ),
                   ),
@@ -920,7 +939,8 @@ class _PulsingRadarIconState extends State<_PulsingRadarIcon> with SingleTickerP
                 decoration: BoxDecoration(
                   color: AppColors.neonCyan.withOpacity(0.18),
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.neonCyan.withOpacity(0.6)),
+                  border:
+                      Border.all(color: AppColors.neonCyan.withOpacity(0.6)),
                   boxShadow: [
                     BoxShadow(
                       color: AppColors.neonCyan.withOpacity(0.35),
@@ -960,7 +980,9 @@ class _HeaderIconButton extends StatelessWidget {
       onPressed: onTap,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-      icon: Icon(icon, color: onTap != null ? AppColors.textPrimary : AppColors.zinc600, size: 17),
+      icon: Icon(icon,
+          color: onTap != null ? AppColors.textPrimary : AppColors.zinc600,
+          size: 17),
       style: IconButton.styleFrom(
         backgroundColor: AppColors.zinc900,
         padding: EdgeInsets.zero,

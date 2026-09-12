@@ -14,6 +14,7 @@ export enum Topic {
   Session = 'session',
   Input = 'input',
   Clipboard = 'clipboard',
+  Telemetry = 'telemetry',
 }
 
 export enum Action {
@@ -34,9 +35,13 @@ export enum Action {
 
   // Audio
   SetVolume = 'set_volume',
+  GetVolume = 'get_volume',
   ToggleMute = 'toggle_mute',
   GetAudioDevices = 'get_audio_devices',
   SetAudioDevice = 'set_audio_device',
+
+  // Telemetry
+  SystemStats = 'system_stats',
 
   // Media
   MediaPlayPause = 'media_play_pause',

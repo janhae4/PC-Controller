@@ -29,11 +29,16 @@ class MobileUpdateInfo {
   });
 }
 
-final mobileUpdateProvider = FutureProvider.autoDispose<MobileUpdateInfo?>((ref) async {
+final mobileUpdateProvider =
+    FutureProvider.autoDispose<MobileUpdateInfo?>((ref) async {
   final discoveryState = ref.watch(discoveryControllerProvider);
-  final host = discoveryState.lastPairedHost ?? 
-      (discoveryState.devices.isNotEmpty ? discoveryState.devices.first.ip : null);
-  final port = discoveryState.devices.isNotEmpty ? discoveryState.devices.first.port : 8080;
+  final host = discoveryState.lastPairedHost ??
+      (discoveryState.devices.isNotEmpty
+          ? discoveryState.devices.first.ip
+          : null);
+  final port = discoveryState.devices.isNotEmpty
+      ? discoveryState.devices.first.port
+      : 8080;
   return await MobileUpdateService.checkForUpdates(pcHost: host, pcPort: port);
 });
 
@@ -45,10 +50,13 @@ class MobileUpdateService {
     final cleanRemote = remote.replaceAll(RegExp(r'^v'), '').trim();
     final cleanLocal = local.replaceAll(RegExp(r'^v'), '').trim();
 
-    final rParts = cleanRemote.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    final lParts = cleanLocal.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final rParts =
+        cleanRemote.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final lParts =
+        cleanLocal.split('.').map((e) => int.tryParse(e) ?? 0).toList();
 
-    final maxLen = rParts.length > lParts.length ? rParts.length : lParts.length;
+    final maxLen =
+        rParts.length > lParts.length ? rParts.length : lParts.length;
     for (int i = 0; i < maxLen; i++) {
       final r = i < rParts.length ? rParts[i] : 0;
       final l = i < lParts.length ? lParts[i] : 0;
@@ -59,42 +67,62 @@ class MobileUpdateService {
   }
 
   /// Checks PC host on local Wi-Fi or GitHub releases for updates
-  static Future<MobileUpdateInfo?> checkForUpdates({String? pcHost, int pcPort = 8080}) async {
-    // 1. Try PC Host on LAN first (instant Wi-Fi check)
+  static Future<MobileUpdateInfo?> checkForUpdates(
+      {String? pcHost, int pcPort = 8080}) async {
+    // 1. Try PC Host on LAN first (instant Wi-Fi check via HTTPS with self-signed cert, then fallback to HTTP)
     if (pcHost != null && pcHost.isNotEmpty) {
-      try {
-        final uri = Uri.parse('http://$pcHost:$pcPort/api/version');
-        final response = await http.get(uri).timeout(const Duration(seconds: 2));
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          if (data is Map && data['mobile'] is Map) {
-            final mobileData = data['mobile'] as Map;
-            final remoteVer = (mobileData['version'] ?? '').toString();
-            final hasUpdate = isNewerVersion(remoteVer, currentVersion);
-            final downloadPath = (mobileData['downloadUrl'] ?? '/download/mobile-app').toString();
-            final fullDownloadUrl = 'http://$pcHost:$pcPort$downloadPath';
-            final notes = (mobileData['releaseNotes'] ?? 'Performance improvements and bug fixes.').toString();
-            final size = mobileData['sizeBytes'] as int?;
+      for (final scheme in ['https', 'http']) {
+        HttpClient? client;
+        try {
+          client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+          client.badCertificateCallback = (cert, host, port) => true;
 
-            return MobileUpdateInfo(
-              hasUpdate: hasUpdate,
-              currentVersion: currentVersion,
-              latestVersion: remoteVer.isNotEmpty ? remoteVer : currentVersion,
-              downloadUrl: fullDownloadUrl,
-              releaseNotes: notes,
-              isLocalPcDownload: true,
-              sizeBytes: size,
-            );
+          final uri = Uri.parse('$scheme://$pcHost:$pcPort/api/version');
+          final request = await client.getUrl(uri);
+          final response =
+              await request.close().timeout(const Duration(seconds: 2));
+          if (response.statusCode == 200) {
+            final responseBody = await response.transform(utf8.decoder).join();
+            final data = jsonDecode(responseBody);
+            debugPrint('Response: $data');
+            if (data is Map && data['mobile'] is Map) {
+              final mobileData = data['mobile'] as Map;
+              final remoteVer = (mobileData['version'] ?? '').toString();
+              final hasUpdate = isNewerVersion(remoteVer, currentVersion);
+              final downloadPath =
+                  (mobileData['downloadUrl'] ?? '/download/mobile-app')
+                      .toString();
+              final fullDownloadUrl = '$scheme://$pcHost:$pcPort$downloadPath';
+              final notes = (mobileData['releaseNotes'] ??
+                      'Performance improvements and bug fixes.')
+                  .toString();
+              final size = mobileData['sizeBytes'] as int?;
+
+              return MobileUpdateInfo(
+                hasUpdate: hasUpdate,
+                currentVersion: currentVersion,
+                latestVersion:
+                    remoteVer.isNotEmpty ? remoteVer : currentVersion,
+                downloadUrl: fullDownloadUrl,
+                releaseNotes: notes,
+                isLocalPcDownload: true,
+                sizeBytes: size,
+              );
+            }
           }
+        } catch (e) {
+          debugPrint(
+              '[UpdateService] Local PC ($scheme) version check skipped: $e');
+        } finally {
+          client?.close();
         }
-      } catch (e) {
-        debugPrint('[UpdateService] Local PC version check skipped: $e');
       }
     }
 
     // 2. Fallback to GitHub Releases
     try {
-      final uri = Uri.parse('https://api.github.com/repos/$githubRepo/releases/latest');
+      final uri =
+          Uri.parse('https://api.github.com/repos/$githubRepo/releases/latest');
       final response = await http.get(
         uri,
         headers: {'User-Agent': 'PC-Controller-Mobile-App'},
@@ -157,18 +185,25 @@ class MobileUpdateService {
         await file.delete();
       }
 
-      final request = http.Request('GET', Uri.parse(url));
-      final response = await http.Client().send(request);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
+      client.badCertificateCallback = (cert, host, port) => true;
+
+      final uri = Uri.parse(url);
+      final request = await client.getUrl(uri);
+      final response = await request.close();
 
       if (response.statusCode != 200) {
-        throw Exception('Failed to download update: HTTP ${response.statusCode}');
+        client.close();
+        throw Exception(
+            'Failed to download update: HTTP ${response.statusCode}');
       }
 
-      final totalBytes = response.contentLength ?? 0;
+      final totalBytes = response.contentLength;
       int receivedBytes = 0;
       final sink = file.openWrite();
 
-      await response.stream.listen((chunk) {
+      await response.listen((chunk) {
         sink.add(chunk);
         receivedBytes += chunk.length;
         if (totalBytes > 0 && onProgress != null) {
@@ -178,6 +213,7 @@ class MobileUpdateService {
 
       await sink.flush();
       await sink.close();
+      client.close();
 
       // Open Android Package Installer
       final result = await OpenFilex.open(

@@ -66,7 +66,8 @@ class DashboardState {
       hostName: hostName ?? this.hostName,
       actionFeedback: actionFeedback,
       audioDevices: audioDevices ?? this.audioDevices,
-      scheduledPower: clearPowerTimer ? null : (scheduledPower ?? this.scheduledPower),
+      scheduledPower:
+          clearPowerTimer ? null : (scheduledPower ?? this.scheduledPower),
       mediaInfo: mediaInfo ?? this.mediaInfo,
       screenPreviewBase64: screenPreviewBase64 ?? this.screenPreviewBase64,
       isLivePreviewEnabled: isLivePreviewEnabled ?? this.isLivePreviewEnabled,
@@ -77,7 +78,8 @@ class DashboardState {
 class DashboardController extends StateNotifier<DashboardState> {
   final WebSocketClient _wsClient;
   final TokenStorage _tokenStorage;
-  final Debouncer _volumeDebouncer = Debouncer(duration: const Duration(milliseconds: 30));
+  final Debouncer _volumeDebouncer =
+      Debouncer(duration: const Duration(milliseconds: 30));
   int _lastUserVolumeChangeTime = 0;
   Timer? _countdownTimer;
   Timer? _screenPreviewTimer;
@@ -101,6 +103,7 @@ class DashboardController extends StateNotifier<DashboardState> {
       state = state.copyWith(connectionState: connState);
       if (connState == WsConnectionState.authenticated) {
         fetchAudioDevices();
+        fetchVolume();
       }
     });
 
@@ -152,7 +155,8 @@ class DashboardController extends StateNotifier<DashboardState> {
     if (enabled) {
       fetchScreenPreview();
       // Poll live screen frame every 800ms
-      _screenPreviewTimer = Timer.periodic(const Duration(milliseconds: 800), (_) {
+      _screenPreviewTimer =
+          Timer.periodic(const Duration(milliseconds: 800), (_) {
         if (state.isLivePreviewEnabled && _wsClient.isAuthenticated) {
           fetchScreenPreview();
         }
@@ -167,12 +171,15 @@ class DashboardController extends StateNotifier<DashboardState> {
       final payload = res.payload;
       final dynamic rawData = payload['data'] ?? payload;
       if (rawData is Map<String, dynamic>) {
-        final b64 = (rawData['image_base64'] ?? payload['image_base64']) as String?;
+        final b64 =
+            (rawData['image_base64'] ?? payload['image_base64']) as String?;
         if (b64 != null && b64.isNotEmpty) {
           state = state.copyWith(screenPreviewBase64: b64);
         }
-      } else if (payload['image_base64'] is String && (payload['image_base64'] as String).isNotEmpty) {
-        state = state.copyWith(screenPreviewBase64: payload['image_base64'] as String);
+      } else if (payload['image_base64'] is String &&
+          (payload['image_base64'] as String).isNotEmpty) {
+        state = state.copyWith(
+            screenPreviewBase64: payload['image_base64'] as String);
       }
     }
   }
@@ -192,7 +199,8 @@ class DashboardController extends StateNotifier<DashboardState> {
     debugPrint('[Mobile Media ⏯️] Tapping Play/Pause');
 
     // Instant smooth optimistic toggle
-    final currentStatus = state.mediaInfo?.playbackStatus.toLowerCase() ?? 'stopped';
+    final currentStatus =
+        state.mediaInfo?.playbackStatus.toLowerCase() ?? 'stopped';
     final newStatus = currentStatus == 'playing' ? 'Paused' : 'Playing';
 
     if (state.mediaInfo != null) {
@@ -232,7 +240,8 @@ class DashboardController extends StateNotifier<DashboardState> {
   Future<void> mediaPrev() async {
     await HapticEngine.medium();
     debugPrint('[Mobile Media ⏮️] Tapping Previous Track / Video');
-    state = state.copyWith(actionFeedback: 'Returned to previous track / video');
+    state =
+        state.copyWith(actionFeedback: 'Returned to previous track / video');
     _wsClient.send(MessageEnvelope.mediaPrev());
   }
 
@@ -259,7 +268,8 @@ class DashboardController extends StateNotifier<DashboardState> {
       final rawList = response.payload['data'];
       if (rawList is List) {
         final devices = rawList
-            .map((item) => AudioOutputDevice.fromJson(item as Map<String, dynamic>))
+            .map((item) =>
+                AudioOutputDevice.fromJson(item as Map<String, dynamic>))
             .toList();
         state = state.copyWith(audioDevices: devices);
       }
@@ -274,11 +284,27 @@ class DashboardController extends StateNotifier<DashboardState> {
     await fetchAudioDevices();
   }
 
+  Future<void> fetchVolume() async {
+    final env = MessageEnvelope.getVolume();
+    final response = await _wsClient.sendRequest(env);
+    if (response != null && response.isAck) {
+      final vol = (response.payload['volume'] as num?)?.toInt();
+      final muted = response.payload['is_muted'] as bool?;
+      if (vol != null) {
+        state = state.copyWith(
+          volume: vol,
+          isMuted: muted ?? state.isMuted,
+        );
+      }
+    }
+  }
+
   // --- Power Countdown Timers ---
 
   Future<void> schedulePower(String mode, int durationSeconds) async {
     await HapticEngine.heavy();
-    final env = MessageEnvelope.schedulePower(mode: mode, durationSeconds: durationSeconds);
+    final env = MessageEnvelope.schedulePower(
+        mode: mode, durationSeconds: durationSeconds);
     _wsClient.send(env);
 
     state = state.copyWith(
@@ -288,7 +314,8 @@ class DashboardController extends StateNotifier<DashboardState> {
         mode: mode,
         remainingSeconds: durationSeconds,
         totalSeconds: durationSeconds,
-        targetTime: DateTime.now().millisecondsSinceEpoch ~/ 1000 + durationSeconds,
+        targetTime:
+            DateTime.now().millisecondsSinceEpoch ~/ 1000 + durationSeconds,
       ),
     );
   }
@@ -297,7 +324,6 @@ class DashboardController extends StateNotifier<DashboardState> {
     if (state.scheduledPower == null || !state.scheduledPower!.isActive) return;
     await HapticEngine.medium();
     final newRemaining = state.scheduledPower!.remainingSeconds + extraSeconds;
-    final newTotal = state.scheduledPower!.totalSeconds + extraSeconds;
     schedulePower(state.scheduledPower!.mode, newRemaining);
   }
 
@@ -328,10 +354,12 @@ class DashboardController extends StateNotifier<DashboardState> {
     _wsClient.send(env);
   }
 
-  Future<void> shutdownWorkstation({int delaySeconds = 0, bool force = false}) async {
+  Future<void> shutdownWorkstation(
+      {int delaySeconds = 0, bool force = false}) async {
     await HapticEngine.heavy();
     state = state.copyWith(actionFeedback: 'Shutting down PC...');
-    final env = MessageEnvelope.powerShutdown(delaySeconds: delaySeconds, force: force);
+    final env =
+        MessageEnvelope.powerShutdown(delaySeconds: delaySeconds, force: force);
     _wsClient.send(env);
   }
 

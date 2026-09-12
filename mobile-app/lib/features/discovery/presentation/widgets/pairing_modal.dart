@@ -4,7 +4,6 @@ import '../../../../core/network/mdns_scanner.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/haptic_engine.dart';
 import '../controllers/discovery_controller.dart';
-import 'pin_input_widget.dart';
 import 'qr_scanner_widget.dart';
 
 /// Modal dialog providing both 4-digit PIN and QR code pairing methods.
@@ -175,20 +174,11 @@ class _PairingModalState extends ConsumerState<PairingModal> {
                 ),
               ),
 
-            // Tab Content
             if (_selectedTab == 0) ...[
               const Text(
                 'Enter the 4-digit PIN shown on the PC desktop app',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.zinc400, fontSize: 13),
-              ),
-              const SizedBox(height: 20),
-              PinInputWidget(
-                onChanged: (val) => setState(() => _enteredPin = val),
-                onCompleted: (pin) {
-                  _enteredPin = pin;
-                  _handlePinSubmit();
-                },
               ),
               const SizedBox(height: 24),
               SizedBox(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pc_controller_mobile/core/services/update_service.dart';
+import 'package:pc_controller_mobile/features/discovery/presentation/widgets/update_banner_widget.dart';
 import 'core/network/mdns_scanner.dart';
 import 'core/network/websocket_client.dart';
 import 'core/security/token_storage.dart';
@@ -58,7 +60,6 @@ class PcControllerApp extends ConsumerStatefulWidget {
 
 class _PcControllerAppState extends ConsumerState<PcControllerApp> {
   bool _isConnected = false;
-
   @override
   void initState() {
     super.initState();
@@ -68,6 +69,7 @@ class _PcControllerAppState extends ConsumerState<PcControllerApp> {
 
   @override
   Widget build(BuildContext context) {
+    final updateAsync = ref.watch(mobileUpdateProvider);
     return MaterialApp(
       title: 'Local PC Controller',
       debugShowCheckedModeBanner: false,
@@ -84,6 +86,21 @@ class _PcControllerAppState extends ConsumerState<PcControllerApp> {
                 setState(() => _isConnected = true);
               },
             ),
+      builder: (context, child) => Stack(
+        children: [
+          if (child != null) child,
+          updateAsync.maybeWhen(
+            data: (info) => info != null && info.hasUpdate
+                ? Positioned(
+                    bottom: 20,
+                    right: 10,
+                    child: UpdateBannerWidget(updateInfo: info),
+                  )
+                : const SizedBox.shrink(),
+            orElse: () => const SizedBox.shrink(),
+          ),
+        ],
+      ),
     );
   }
 }

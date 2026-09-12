@@ -39,6 +39,7 @@ class Action {
   static const String getScreenPreview = 'get_screen_preview';
 
   static const String setVolume = 'set_volume';
+  static const String getVolume = 'get_volume';
   static const String toggleMute = 'toggle_mute';
   static const String getAudioDevices = 'get_audio_devices';
   static const String setAudioDevice = 'set_audio_device';
@@ -288,6 +289,13 @@ class MessageEnvelope {
       action: Action.setVolume,
       payload: {'level': level},
       seq: seq,
+    );
+  }
+
+  factory MessageEnvelope.getVolume() {
+    return MessageEnvelope.command(
+      topic: Topic.audio,
+      action: Action.getVolume,
     );
   }
 

@@ -362,6 +362,10 @@ function setupIpcHandlers() {
     };
   });
 
+  ipcMain.handle('get-latest-telemetry', async () => {
+    return await wsServer.getSystemTelemetry();
+  });
+
   ipcMain.handle('get-pin', () => {
     return session.getPIN();
   });

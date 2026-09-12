@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
@@ -12,7 +13,7 @@ import { SessionService } from '../services/session';
 import { PowerSchedulerService } from '../services/scheduler';
 import { TlsCredentials } from '../services/certificate';
 import { Spake2PlusServerSession } from '../services/spake2p';
-import { Action, Envelope, MessageType, Topic } from '../types/protocol';
+import { Action, Envelope, MessageType, SystemStats, Topic } from '../types/protocol';
 
 export interface ConnectedClientInfo {
   id: string;
@@ -60,6 +61,8 @@ export class WsServer {
   private onPairingRequestCallback: ((req: PairingApprovalRequest) => Promise<boolean>) | null = null;
   private allowSystemKeys: boolean = false;
   private allowClipboardSync: boolean = true;
+  private telemetryTimer: NodeJS.Timeout | null = null;
+  private previousCpuInfo = { idle: 0, total: 0 };
 
   constructor(
     port: number,
@@ -149,6 +152,18 @@ export class WsServer {
         });
       }
 
+      // Gracefully handle plain HTTP requests hitting HTTPS server or connection resets
+      this.server.on('clientError', (err: any, socket: any) => {
+        if (err.code === 'ECONNRESET' || !socket.writable) {
+          return;
+        }
+        if (err.code === 'ERR_SSL_HTTP_REQUEST' || err.message?.includes('http request')) {
+          socket.end('HTTP/1.0 400 Bad Request\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nHTTPS is required on this port.\r\n');
+          return;
+        }
+        socket.destroy(err);
+      });
+
       this.wss = new WebSocketServer({ noServer: true });
 
       this.server.on('upgrade', (request, socket, head) => {
@@ -187,6 +202,7 @@ export class WsServer {
      
       this.server.listen(this.port, '0.0.0.0', () => {
         console.log(`[WsServer 🚀] Pure WebSocket server listening on port :${this.port}`);
+        this.startTelemetryLoop();
         resolve();
       });
 
@@ -197,6 +213,7 @@ export class WsServer {
   }
 
   public stop(): Promise<void> {
+    this.stopTelemetryLoop();
     return new Promise((resolve) => {
       if (this.wss) {
         this.wss.close();
@@ -495,6 +512,7 @@ export class WsServer {
           message: 'SPAKE2+ Zero-Knowledge Mutual Authentication Successful!',
         });
         console.log(`[WsServer] 🔒 SPAKE2+ Zero-Knowledge Authenticated for ${clientName} (${client.ip})!`);
+        this.sendInitialTelemetry(ws);
         return;
       }
 
@@ -544,6 +562,7 @@ export class WsServer {
           message: 'Pairing approved and successful',
         });
         console.log(`[WsServer] ✅ Client ${clientName} (${client.ip}) paired and authorized!`);
+        this.sendInitialTelemetry(ws);
         return;
       }
 
@@ -558,6 +577,7 @@ export class WsServer {
           client.token = token;
           this.session.updateHeartbeat();
           this.sendAck(ws, env, { success: true, message: 'Authenticated' });
+          this.sendInitialTelemetry(ws);
         } else {
           this.sendError(ws, env, 'ERR_AUTH_TOKEN_EXPIRED', 'Invalid or expired session token');
         }
@@ -651,11 +671,18 @@ export class WsServer {
       case Action.SetVolume:
         await this.driver.setVolume(env.payload?.level ?? 50);
         this.sendAck(ws, env, { success: true, level: env.payload?.level });
+        this.getSystemTelemetry().then((s) => this.broadcastTelemetry(s)).catch(() => {});
+        break;
+
+      case Action.GetVolume:
+        const vol = await this.driver.getVolume();
+        this.sendAck(ws, env, { volume: vol.volume, is_muted: vol.isMuted });
         break;
 
       case Action.ToggleMute:
         await this.driver.toggleMute();
         this.sendAck(ws, env, { success: true });
+        this.getSystemTelemetry().then((s) => this.broadcastTelemetry(s)).catch(() => {});
         break;
 
       case Action.GetAudioDevices:
@@ -837,6 +864,101 @@ export class WsServer {
       if (client.authenticated && ws.readyState === WebSocket.OPEN) {
         ws.send(jsonStr);
       }
+    }
+  }
+
+  private getCpuUsage(): number {
+    const cpus = os.cpus();
+    if (!cpus || cpus.length === 0) return 0;
+    let idle = 0;
+    let total = 0;
+    for (const cpu of cpus) {
+      for (const type in cpu.times) {
+        total += (cpu.times as any)[type];
+      }
+      idle += cpu.times.idle;
+    }
+    const diffIdle = idle - this.previousCpuInfo.idle;
+    const diffTotal = total - this.previousCpuInfo.total;
+    this.previousCpuInfo = { idle, total };
+    if (diffTotal <= 0) return 0;
+    const usage = Math.round((1 - diffIdle / diffTotal) * 100);
+    return Math.max(0, Math.min(100, usage));
+  }
+
+  public async getSystemTelemetry(): Promise<SystemStats> {
+    const volState = await this.driver.getVolume();
+    const totalMem = os.totalmem();
+    const freeMem = os.freemem();
+    const ramUsage = Math.max(0, Math.min(100, Math.round(((totalMem - freeMem) / totalMem) * 100)));
+    const activeWindow = this.driver.getActiveWindow() || 'Desktop';
+    const mediaInfo = this.driver.getActiveMediaInfo();
+    const scheduled = this.scheduler.getScheduledState();
+    const cpuUsage = this.getCpuUsage();
+
+    return {
+      cpu: cpuUsage,
+      ram: ramUsage,
+      active_app: activeWindow,
+      volume: volState.volume,
+      is_muted: volState.isMuted,
+      media_info: mediaInfo,
+      scheduled_power: scheduled.is_active ? scheduled : undefined,
+    };
+  }
+
+  public sendTelemetry(ws: WebSocket, stats: SystemStats): void {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const env: Envelope = {
+      id: crypto.randomUUID(),
+      type: MessageType.TELEMETRY,
+      topic: Topic.Telemetry,
+      action: Action.SystemStats,
+      payload: stats as any,
+      timestamp: Math.floor(Date.now() / 1000),
+    };
+    ws.send(JSON.stringify(env));
+  }
+
+  public broadcastTelemetry(stats: SystemStats): void {
+    const env: Envelope = {
+      id: crypto.randomUUID(),
+      type: MessageType.TELEMETRY,
+      topic: Topic.Telemetry,
+      action: Action.SystemStats,
+      payload: stats as any,
+      timestamp: Math.floor(Date.now() / 1000),
+    };
+    this.broadcastAuthenticated(env);
+  }
+
+  public async sendInitialTelemetry(ws: WebSocket): Promise<void> {
+    try {
+      const stats = await this.getSystemTelemetry();
+      this.sendTelemetry(ws, stats);
+    } catch (err) {
+      console.warn('[WsServer] Failed to send initial telemetry:', err);
+    }
+  }
+
+  private startTelemetryLoop(): void {
+    this.stopTelemetryLoop();
+    this.telemetryTimer = setInterval(async () => {
+      if (this.getConnectedClientCount() > 0) {
+        try {
+          const stats = await this.getSystemTelemetry();
+          this.broadcastTelemetry(stats);
+        } catch {
+          // ignore
+        }
+      }
+    }, 1500);
+  }
+
+  private stopTelemetryLoop(): void {
+    if (this.telemetryTimer) {
+      clearInterval(this.telemetryTimer);
+      this.telemetryTimer = null;
     }
   }
 }

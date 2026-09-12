@@ -50,8 +50,7 @@ class DashboardScreen extends ConsumerWidget {
         ),
         title: Row(
           children: [
-            Icon(action.icon,
-                color: action.color, size: 24),
+            Icon(action.icon, color: action.color, size: 24),
             const SizedBox(width: 8),
             Text('${action.label} PC?',
                 style: const TextStyle(color: AppColors.textPrimary)),
@@ -85,7 +84,8 @@ class DashboardScreen extends ConsumerWidget {
                     controller.sleepWorkstation();
                     break;
                   case PowerAction.shutdown:
-                    controller.shutdownWorkstation(delaySeconds: 0, force: false);
+                    controller.shutdownWorkstation(
+                        delaySeconds: 0, force: false);
                     break;
                 }
               } else if (context.mounted) {
@@ -194,22 +194,6 @@ class DashboardScreen extends ConsumerWidget {
     final state = ref.watch(dashboardControllerProvider);
     final controller = ref.read(dashboardControllerProvider.notifier);
 
-    final isOnline = state.connectionState == WsConnectionState.authenticated;
-    final isReconnecting =
-        state.connectionState == WsConnectionState.reconnecting ||
-            state.connectionState == WsConnectionState.connecting;
-
-    Color statusColor = AppColors.neonCrimson;
-    String statusText = 'Disconnected';
-
-    if (isOnline) {
-      statusColor = AppColors.neonEmerald;
-      statusText = 'Connected';
-    } else if (isReconnecting) {
-      statusColor = AppColors.neonAmber;
-      statusText = 'Reconnecting...';
-    }
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -245,23 +229,6 @@ class DashboardScreen extends ConsumerWidget {
                   color: AppColors.textPrimary,
                 ),
                 overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
-              decoration: BoxDecoration(
-                color: AppColors.zinc800,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text(
-                'v1.0.0',
-                style: TextStyle(
-                  color: AppColors.zinc400,
-                  fontSize: 8.5,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.bold,
-                ),
               ),
             ),
           ],
@@ -349,70 +316,6 @@ class DashboardScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
-          // 0. Desktop-identical Online Status Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: isOnline
-                  ? AppColors.neonEmeraldDark.withOpacity(0.35)
-                  : AppColors.zinc900,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isOnline
-                    ? AppColors.neonEmerald.withOpacity(0.3)
-                    : AppColors.zinc800,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                              color: statusColor.withOpacity(0.8),
-                              blurRadius: 6),
-                        ],
-                      ),
-                    ),                    
-                  ],
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.darkSlot,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.zinc800),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.shield_rounded,
-                          size: 10.5, color: AppColors.neonCyan),
-                      const SizedBox(width: 4),
-                      Text(
-                        isOnline ? 'TLS SECURE' : statusText.toUpperCase(),
-                        style: const TextStyle(
-                          color: AppColors.zinc400,
-                          fontSize: 9.5,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
           // 1. Active Scheduled Power Countdown Progress Card (if active)
           if (state.scheduledPower != null &&
               state.scheduledPower!.isActive) ...[
