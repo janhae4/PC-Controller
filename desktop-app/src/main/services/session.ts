@@ -132,7 +132,15 @@ export class SessionService {
   }
 
   public getPIN(): string {
+    // If PIN expired, automatically rotate to a fresh PIN
+    if (Date.now() > this.pinExpiresAt) {
+      this.regeneratePIN(5);
+    }
     return this.pin;
+  }
+
+  public getPinExpiresAt(): number {
+    return this.pinExpiresAt;
   }
 
   public setPIN(pin: string, expiryMinutes: number = 5): void {

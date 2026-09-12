@@ -69,6 +69,7 @@ export interface ElectronApi {
     hostname: string;
     os: string;
     pin: string;
+    pinExpiresAt?: number;
     connectedClients: number;
     tls?: boolean;
     fingerprint?: string;

@@ -356,6 +356,7 @@ function setupIpcHandlers() {
       hostname: os.hostname(),
       os: `${os.type()} ${os.release()}`,
       pin: session.getPIN(),
+      pinExpiresAt: session.getPinExpiresAt(),
       connectedClients: wsServer.getConnectedClientCount(),
       tls: true,
       fingerprint: certService.getFingerprint(),
@@ -371,7 +372,7 @@ function setupIpcHandlers() {
   });
 
   ipcMain.handle('regenerate-pin', () => {
-    const newPin = session.regeneratePIN(1440);
+    const newPin = session.regeneratePIN(5);
     trayManager?.updateContextMenu();
     return newPin;
   });

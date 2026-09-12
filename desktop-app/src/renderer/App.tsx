@@ -61,6 +61,7 @@ interface ServerInfo {
   hostname: string;
   os: string;
   pin: string;
+  pinExpiresAt?: number;
   connectedClients: number;
   tls?: boolean;
   fingerprint?: string;
@@ -161,6 +162,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('pairing');
   const [pairingRequest, setPairingRequest] = useState<PairingRequestData | null>(null);
   const [countdown, setCountdown] = useState<number>(30);
+  const [pinRemainingSec, setPinRemainingSec] = useState<number | null>(null);
   const countdownTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const [devicesData, setDevicesData] = useState<ConnectedDevicesData>({
@@ -364,7 +366,18 @@ export default function App() {
             setServerInfo(latestInfo);
             if (latestInfo.pin !== pin) {
               setPin(latestInfo.pin);
-              generateQR(latestInfo.ip, latestInfo.port, latestInfo.pin, latestInfo.hostname);
+              generateQR(latestInfo.ip, latestInfo.port, latestInfo.pin, latestInfo.hostname, latestInfo.fingerprint);
+            }
+            if (latestInfo.pinExpiresAt) {
+              const rem = Math.max(0, Math.floor((latestInfo.pinExpiresAt - Date.now()) / 1000));
+              setPinRemainingSec(rem);
+              if (rem <= 0) {
+                // Expired: proactively request a fresh PIN from main process
+                electron.regeneratePin().then((newPin: string) => {
+                  setPin(newPin);
+                  generateQR(latestInfo.ip, latestInfo.port, newPin, latestInfo.hostname, latestInfo.fingerprint);
+                }).catch(() => {});
+              }
             }
           }
 
@@ -637,8 +650,15 @@ export default function App() {
 
             {/* 4-Digit PIN Code Box */}
             <div className="w-full bg-[#151518] border border-zinc-800 rounded-xl p-2 mb-2 text-center shadow-inner">
-              <div className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 mb-1">
-                4-Digit Pairing PIN
+              <div className="flex items-center justify-between px-1 mb-1">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
+                  4-Digit Pairing PIN
+                </span>
+                {pinRemainingSec !== null && pinRemainingSec > 0 && (
+                  <span className="text-[9.5px] font-mono text-cyan-400/80 bg-cyan-950/60 px-1.5 py-0.2 rounded border border-cyan-900/50">
+                    Auto-refresh: {Math.floor(pinRemainingSec / 60)}:{(pinRemainingSec % 60).toString().padStart(2, '0')}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center justify-center gap-1.5 mb-0.5">
