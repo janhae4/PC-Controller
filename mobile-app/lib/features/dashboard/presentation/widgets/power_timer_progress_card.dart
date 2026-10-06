@@ -58,10 +58,11 @@ class PowerTimerProgressCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.zinc900,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _accentColor.withOpacity(0.5), width: 1.5),
+        border:
+            Border.all(color: _accentColor.withValues(alpha: 0.5), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: _accentColor.withOpacity(0.15),
+            color: _accentColor.withValues(alpha: 0.15),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -79,7 +80,7 @@ class PowerTimerProgressCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: _accentColor.withOpacity(0.15),
+                      color: _accentColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(_modeIcon, color: _accentColor, size: 18),
@@ -105,7 +106,10 @@ class PowerTimerProgressCard extends StatelessWidget {
                 ),
                 child: Text(
                   '$percentage% Elapsed',
-                  style: const TextStyle(color: AppColors.zinc400, fontSize: 11, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      color: AppColors.zinc400,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -120,7 +124,7 @@ class PowerTimerProgressCard extends StatelessWidget {
             children: [
               Text(
                 _formatCountdown(scheduledPower.remainingSeconds),
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -137,11 +141,16 @@ class PowerTimerProgressCard extends StatelessWidget {
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _accentColor,
-                      side: BorderSide(color: _accentColor.withOpacity(0.4)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      side: BorderSide(
+                          color: _accentColor.withValues(alpha: 0.4)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('+5m', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    child: const Text('+5m',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                   const SizedBox(width: 8),
 
@@ -154,10 +163,14 @@ class PowerTimerProgressCard extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.neonCrimson,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    child: const Text('Cancel',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                 ],
               ),
@@ -195,7 +208,7 @@ class PowerTimerProgressCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(3),
                         boxShadow: [
                           BoxShadow(
-                            color: _accentColor.withOpacity(0.5),
+                            color: _accentColor.withValues(alpha: 0.5),
                             blurRadius: 6,
                           ),
                         ],

@@ -73,6 +73,7 @@ export interface ElectronApi {
     connectedClients: number;
     tls?: boolean;
     fingerprint?: string;
+    altIps?: string[];
   }>;
   getPin: () => Promise<string>;
   regeneratePin: () => Promise<string>;

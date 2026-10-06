@@ -23,14 +23,14 @@ class MetricGaugeCard extends StatelessWidget {
         connectionState == WsConnectionState.connecting;
 
     Color statusColor = AppColors.neonCrimson;
-    String statusText = 'Disconnected';
+    String statusText = 'Offline';
 
     if (isOnline) {
       statusColor = AppColors.neonEmerald;
       statusText = 'Connected';
     } else if (isReconnecting) {
       statusColor = AppColors.neonAmber;
-      statusText = 'Reconnecting...';
+      statusText = 'Sleeping / Reconnecting';
     }
 
     return Container(
@@ -41,7 +41,7 @@ class MetricGaugeCard extends StatelessWidget {
         border: Border.all(color: AppColors.zinc800, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.4),
+            color: Colors.black.withValues(alpha: 0.4),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -56,7 +56,8 @@ class MetricGaugeCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.desktop_windows_rounded, color: AppColors.neonBlue, size: 22),
+                  const Icon(Icons.desktop_windows_rounded,
+                      color: AppColors.neonBlue, size: 22),
                   const SizedBox(width: 10),
                   Text(
                     hostName,
@@ -70,11 +71,13 @@ class MetricGaugeCard extends StatelessWidget {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: statusColor.withOpacity(0.35)),
+                  border:
+                      Border.all(color: statusColor.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -86,7 +89,9 @@ class MetricGaugeCard extends StatelessWidget {
                         color: statusColor,
                         shape: BoxShape.circle,
                         boxShadow: [
-                          BoxShadow(color: statusColor.withOpacity(0.8), blurRadius: 6),
+                          BoxShadow(
+                              color: statusColor.withValues(alpha: 0.8),
+                              blurRadius: 6),
                         ],
                       ),
                     ),
@@ -118,20 +123,26 @@ class MetricGaugeCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.apps_rounded, color: AppColors.zinc500, size: 16),
+                const Icon(Icons.apps_rounded,
+                    color: AppColors.zinc500, size: 16),
                 const SizedBox(width: 8),
                 const Text(
                   'Active: ',
-                  style: TextStyle(color: AppColors.zinc500, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                      color: AppColors.zinc500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500),
                 ),
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
                     child: Text(
-                      stats.activeApp.isNotEmpty ? stats.activeApp : 'Desktop',
-                      key: ValueKey<String>(stats.activeApp),
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      isOnline
+                          ? (stats.activeApp.isNotEmpty ? stats.activeApp : 'Desktop')
+                          : 'PC Sleeping / Offline',
+                      key: ValueKey<String>(isOnline ? stats.activeApp : 'offline'),
+                      style: TextStyle(
+                        color: isOnline ? AppColors.textPrimary : AppColors.zinc500,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
@@ -151,7 +162,7 @@ class MetricGaugeCard extends StatelessWidget {
               Expanded(
                 child: _SmoothMetricBar(
                   label: 'CPU LOAD',
-                  targetValue: stats.cpu,
+                  targetValue: isOnline ? stats.cpu : 0.0,
                   icon: Icons.memory_rounded,
                   primaryColor: AppColors.neonBlue,
                   secondaryColor: const Color(0xFF38BDF8), // Cyan
@@ -161,10 +172,11 @@ class MetricGaugeCard extends StatelessWidget {
               Expanded(
                 child: _SmoothMetricBar(
                   label: 'RAM USAGE',
-                  targetValue: stats.ram,
+                  targetValue: isOnline ? stats.ram : 0.0,
                   icon: Icons.speed_rounded,
                   primaryColor: AppColors.neonPurple,
-                  secondaryColor: const Color(0xFFE879F9), // Fuchsia / Neon Pink
+                  secondaryColor:
+                      const Color(0xFFE879F9), // Fuchsia / Neon Pink
                 ),
               ),
             ],
@@ -215,7 +227,8 @@ class _SmoothMetricBar extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(icon, size: 13, color: activePrimary.withOpacity(0.9)),
+                    Icon(icon,
+                        size: 13, color: activePrimary.withValues(alpha: 0.9)),
                     const SizedBox(width: 4),
                     Text(
                       label,
@@ -238,7 +251,7 @@ class _SmoothMetricBar extends StatelessWidget {
                     letterSpacing: -0.2,
                     shadows: [
                       Shadow(
-                        color: activePrimary.withOpacity(0.5),
+                        color: activePrimary.withValues(alpha: 0.5),
                         blurRadius: 8,
                       ),
                     ],
@@ -254,7 +267,9 @@ class _SmoothMetricBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.zinc950,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.zinc800.withOpacity(0.8), width: 0.5),
+                border: Border.all(
+                    color: AppColors.zinc800.withValues(alpha: 0.8),
+                    width: 0.5),
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -277,7 +292,7 @@ class _SmoothMetricBar extends StatelessWidget {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: activePrimary.withOpacity(0.45),
+                              color: activePrimary.withValues(alpha: 0.45),
                               blurRadius: 6,
                               offset: const Offset(0, 1),
                             ),

@@ -15,6 +15,7 @@ class DiscoveredDevice {
   final String version;
   final bool tls;
   final String? fingerprint;
+  final String? mac;
   final DateTime lastSeen;
 
   DiscoveredDevice({
@@ -27,6 +28,7 @@ class DiscoveredDevice {
     this.version = '1.0.0',
     this.tls = true,
     this.fingerprint,
+    this.mac,
     DateTime? lastSeen,
   }) : lastSeen = lastSeen ?? DateTime.now();
 
@@ -48,6 +50,7 @@ class DiscoveredDevice {
       version: txt['version'] ?? '1.0.0',
       tls: txt['tls'] == 'true' || txt.containsKey('fp'),
       fingerprint: txt['fp'],
+      mac: txt['mac'],
       lastSeen: DateTime.now(),
     );
   }
@@ -61,6 +64,7 @@ class DiscoveredDevice {
     String? version,
     bool? tls,
     String? fingerprint,
+    String? mac,
     DateTime? lastSeen,
   }) {
     return DiscoveredDevice(
@@ -73,6 +77,7 @@ class DiscoveredDevice {
       version: version ?? this.version,
       tls: tls ?? this.tls,
       fingerprint: fingerprint ?? this.fingerprint,
+      mac: mac ?? this.mac,
       lastSeen: lastSeen ?? this.lastSeen,
     );
   }
@@ -80,28 +85,33 @@ class DiscoveredDevice {
 
 /// Zero-Configuration Discovery Engine supporting Native (mDNS UDP) and Web Browser (WS Probing).
 class MdnsScanner {
-  final _deviceStreamController = StreamController<List<DiscoveredDevice>>.broadcast();
+  final _deviceStreamController =
+      StreamController<List<DiscoveredDevice>>.broadcast();
   final Map<String, DiscoveredDevice> _devices = {};
   dynamic _socket;
   Timer? _cleanupTimer;
   Timer? _queryTimer;
   bool _isScanning = false;
 
-  Stream<List<DiscoveredDevice>> get devicesStream => _deviceStreamController.stream;
+  Stream<List<DiscoveredDevice>> get devicesStream =>
+      _deviceStreamController.stream;
   List<DiscoveredDevice> get currentDevices => _devices.values.toList();
   bool get isScanning => _isScanning;
 
   /// Starts discovery scanning.
-  Future<void> startScan({Duration timeout = const Duration(seconds: 10)}) async {
+  Future<void> startScan(
+      {Duration timeout = const Duration(seconds: 10)}) async {
     if (_isScanning) return;
     _isScanning = true;
 
-    print('[Discovery] 🔍 Starting discovery scan for PC Controllers...');
+    debugPrint('[Discovery] 🔍 Starting discovery scan for PC Controllers...');
 
     // 1. Handle Web Browser Sandbox Environment
     if (kIsWeb) {
-      print('[Discovery] 🌐 Running on Flutter Web (Browser sandbox restricts raw UDP multicast).');
-      print('[Discovery] 🌐 Probing local WebSocket endpoints directly (127.0.0.1:8080 / localhost:8080)...');
+      debugPrint(
+          '[Discovery] 🌐 Running on Flutter Web (Browser sandbox restricts raw UDP multicast).');
+      debugPrint(
+          '[Discovery] 🌐 Probing local WebSocket endpoints directly (127.0.0.1:8080 / localhost:8080)...');
       await _probeWebHosts();
       return;
     }
@@ -144,11 +154,11 @@ class MdnsScanner {
       _devices[device.id] = device;
 
       if (isNew) {
-        print('====================================================');
-        print('[Discovery] ✨ PC FOUND via WebSocket Probe:');
-        print('   * Name:     ${device.name}');
-        print('   * Endpoint: ws://${device.ip}:${device.port}/ws');
-        print('====================================================');
+        debugPrint('====================================================');
+        debugPrint('[Discovery] ✨ PC FOUND via WebSocket Probe:');
+        debugPrint('   * Name:     ${device.name}');
+        debugPrint('   * Endpoint: ws://${device.ip}:${device.port}/ws');
+        debugPrint('====================================================');
         _deviceStreamController.add(_devices.values.toList());
       }
     } catch (_) {
@@ -186,9 +196,10 @@ class MdnsScanner {
         _sendMdnsQuery();
       });
 
-      _cleanupTimer = Timer.periodic(const Duration(seconds: 5), (_) => _cleanupStaleDevices());
+      _cleanupTimer = Timer.periodic(
+          const Duration(seconds: 5), (_) => _cleanupStaleDevices());
     } catch (e) {
-      print('[Discovery] ⚠️ Native mDNS scan initialization error: $e');
+      debugPrint('[Discovery] ⚠️ Native mDNS scan initialization error: $e');
     }
   }
 
@@ -205,7 +216,8 @@ class MdnsScanner {
       rawSocket.multicastHops = 255;
       _socket = rawSocket;
 
-      print('[mDNS Scanner] 🚀 mDNS socket bound on UDP port ${rawSocket.port}. Listening for responses...');
+      debugPrint(
+          '[mDNS Scanner] 🚀 mDNS socket bound on UDP port ${rawSocket.port}. Listening for responses...');
 
       rawSocket.listen((event) {
         if (event == RawSocketEvent.read) {
@@ -218,7 +230,8 @@ class MdnsScanner {
 
       _sendMdnsQuery();
     } catch (e) {
-      print('[mDNS Scanner] ⚠️ Multicast bind failed ($e), falling back to interface scan...');
+      debugPrint(
+          '[mDNS Scanner] ⚠️ Multicast bind failed ($e), falling back to interface scan...');
       await _fallbackBindInterfaces();
     }
   }
@@ -236,7 +249,8 @@ class MdnsScanner {
         for (final addr in iface.addresses) {
           if (addr.isLoopback) continue;
           try {
-            final rawSocket = await RawDatagramSocket.bind(addr, 0, reuseAddress: true);
+            final rawSocket =
+                await RawDatagramSocket.bind(addr, 0, reuseAddress: true);
             rawSocket.broadcastEnabled = true;
             rawSocket.multicastHops = 255;
             rawSocket.listen((event) {
@@ -248,14 +262,15 @@ class MdnsScanner {
               }
             });
             _socket = rawSocket;
-            print('[mDNS Scanner] 🚀 Bound mDNS socket on interface ${iface.name} (${addr.address})');
+            debugPrint(
+                '[mDNS Scanner] 🚀 Bound mDNS socket on interface ${iface.name} (${addr.address})');
             _sendMdnsQuery();
             return;
           } catch (_) {}
         }
       }
     } catch (e) {
-      print('[mDNS Scanner] ⚠️ Interface binding error: $e');
+      debugPrint('[mDNS Scanner] ⚠️ Interface binding error: $e');
     }
   }
 
@@ -309,7 +324,9 @@ class MdnsScanner {
     if (kIsWeb) return;
 
     // Deduplicate emulator aliases: If 10.0.2.2 is already known, ignore 10.0.2.3/10.0.2.1
-    if (ip != '10.0.2.2' && ip.startsWith('10.0.2.') && _devices.containsKey('10.0.2.2:$port')) {
+    if (ip != '10.0.2.2' &&
+        ip.startsWith('10.0.2.') &&
+        _devices.containsKey('10.0.2.2:$port')) {
       return;
     }
 
@@ -321,14 +338,44 @@ class MdnsScanner {
       );
       socket.destroy();
 
+      String deviceName = 'PC ($ip)';
+      String deviceHost = ip;
+      String deviceOs = 'windows';
+      String deviceVersion = '1.0.0';
+
+      // Attempt to fetch detailed PC info (real hostname) from HTTP /api/v1/info endpoint
+      try {
+        final client = HttpClient();
+        client.connectionTimeout = const Duration(milliseconds: 600);
+        final request = await client.getUrl(Uri.parse('http://$ip:$port/api/v1/info'));
+        final response = await request.close().timeout(const Duration(milliseconds: 600));
+        if (response.statusCode == 200) {
+          final body = await response.transform(utf8.decoder).join();
+          final data = jsonDecode(body) as Map<String, dynamic>;
+          if (data['name'] != null && data['name'].toString().isNotEmpty) {
+            deviceName = data['name'].toString();
+          }
+          if (data['hostname'] != null && data['hostname'].toString().isNotEmpty) {
+            deviceHost = data['hostname'].toString();
+          }
+          if (data['os'] != null) {
+            deviceOs = data['os'].toString();
+          }
+          if (data['version'] != null) {
+            deviceVersion = data['version'].toString();
+          }
+        }
+        client.close();
+      } catch (_) {}
+
       final device = DiscoveredDevice(
         id: '$ip:$port',
-        name: 'PC Controller ($ip)',
-        host: ip,
+        name: deviceName,
+        host: deviceHost,
         ip: ip,
         port: port,
-        os: 'windows',
-        version: '1.0.0',
+        os: deviceOs,
+        version: deviceVersion,
         lastSeen: DateTime.now(),
       );
 
@@ -336,11 +383,12 @@ class MdnsScanner {
       _devices[device.id] = device;
 
       if (isNew) {
-        print('====================================================');
-        print('[Discovery] ✨ PC FOUND via Subnet Probe:');
-        print('   * Name:     ${device.name}');
-        print('   * Endpoint: ws://${device.ip}:${device.port}/ws');
-        print('====================================================');
+        debugPrint('====================================================');
+        debugPrint('[Discovery] ✨ PC FOUND via Subnet Probe:');
+        debugPrint('   * Name:     ${device.name}');
+        debugPrint('   * Hostname: ${device.host}');
+        debugPrint('   * Endpoint: ws://${device.ip}:${device.port}/ws');
+        debugPrint('====================================================');
         _deviceStreamController.add(_devices.values.toList());
       }
     } catch (_) {}
@@ -358,12 +406,18 @@ class MdnsScanner {
 
   List<int> _buildMdnsQueryPacket(String serviceType) {
     final bytes = <int>[
-      0x00, 0x00,
-      0x00, 0x00,
-      0x00, 0x01,
-      0x00, 0x00,
-      0x00, 0x00,
-      0x00, 0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
     ];
 
     final parts = serviceType.split('.');
@@ -400,14 +454,15 @@ class MdnsScanner {
         final isNew = !_devices.containsKey(device.id);
         _devices[device.id] = device;
 
-        print('====================================================');
-        print('[mDNS Scanner] ${isNew ? "✨ NEW PC DISCOVERED" : "🔄 UPDATED PC"}:');
-        print('   * Name:     ${device.name}');
-        print('   * Hostname: ${device.host}');
-        print('   * Endpoint: ws://${device.ip}:${device.port}/ws');
-        print('   * OS:       ${device.os}');
-        print('   * Version:  ${device.version}');
-        print('====================================================');
+        debugPrint('====================================================');
+        debugPrint(
+            '[mDNS Scanner] ${isNew ? "✨ NEW PC DISCOVERED" : "🔄 UPDATED PC"}:');
+        debugPrint('   * Name:     ${device.name}');
+        debugPrint('   * Hostname: ${device.host}');
+        debugPrint('   * Endpoint: ws://${device.ip}:${device.port}/ws');
+        debugPrint('   * OS:       ${device.os}');
+        debugPrint('   * Version:  ${device.version}');
+        debugPrint('====================================================');
 
         _deviceStreamController.add(_devices.values.toList());
       }
@@ -441,7 +496,8 @@ class MdnsScanner {
   }
 
   /// Manually add a device by IP & Port (for direct connect fallback).
-  void addManualDevice(String ip, int port, {String? name, String? fingerprint}) {
+  void addManualDevice(String ip, int port,
+      {String? name, String? fingerprint}) {
     final device = DiscoveredDevice(
       id: '$ip:$port',
       name: name ?? 'PC ($ip)',
@@ -452,7 +508,8 @@ class MdnsScanner {
       fingerprint: fingerprint,
       lastSeen: DateTime.now(),
     );
-    print('[Discovery] ➕ Manually added PC device: ${device.name} at wss://$ip:$port/ws (fp: $fingerprint)');
+    debugPrint(
+        '[Discovery] ➕ Manually added PC device: ${device.name} at wss://$ip:$port/ws (fp: $fingerprint)');
     _devices[device.id] = device;
     _deviceStreamController.add(_devices.values.toList());
   }
@@ -476,7 +533,7 @@ class MdnsScanner {
 
   /// Stops discovery scan.
   void stopScan() {
-    print('[Discovery] ⏹️ Stopped discovery scanning.');
+    debugPrint('[Discovery] ⏹️ Stopped discovery scanning.');
     _isScanning = false;
     _queryTimer?.cancel();
     _cleanupTimer?.cancel();

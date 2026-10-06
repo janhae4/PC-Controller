@@ -6,7 +6,6 @@ import '../../../../core/utils/haptic_engine.dart';
 import '../controllers/discovery_controller.dart';
 import 'pin_input_widget.dart';
 
-/// Dedicated 4-digit PIN pairing modal (used when pairing with a discovered PC).
 class PinPairingModal extends ConsumerStatefulWidget {
   final DiscoveredDevice device;
   final VoidCallback onSuccess;
@@ -41,7 +40,8 @@ class _PinPairingModalState extends ConsumerState<PinPairingModal> {
     HapticEngine.medium();
 
     final controller = ref.read(discoveryControllerProvider.notifier);
-    final success = await controller.pairWithPin(_enteredPin, targetDevice: widget.device);
+    final success =
+        await controller.pairWithPin(_enteredPin, targetDevice: widget.device);
 
     if (success && mounted) {
       Navigator.of(context).pop();
@@ -74,10 +74,11 @@ class _PinPairingModalState extends ConsumerState<PinPairingModal> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: AppColors.neonBlue.withOpacity(0.12),
+                        color: AppColors.neonBlue.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.pin_outlined, color: AppColors.neonBlue, size: 22),
+                      child: const Icon(Icons.pin_outlined,
+                          color: AppColors.neonBlue, size: 22),
                     ),
                     const SizedBox(width: 10),
                     Column(
@@ -92,8 +93,9 @@ class _PinPairingModalState extends ConsumerState<PinPairingModal> {
                           ),
                         ),
                         Text(
-                          '${widget.device.name} (${widget.device.ip})',
-                          style: const TextStyle(color: AppColors.zinc400, fontSize: 12),
+                          '$widget.device.name',
+                          style: const TextStyle(
+                              color: AppColors.zinc400, fontSize: 12),
                         ),
                       ],
                     ),
@@ -101,7 +103,8 @@ class _PinPairingModalState extends ConsumerState<PinPairingModal> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.zinc400),
+                  icon:
+                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
                 ),
               ],
             ),
@@ -121,20 +124,24 @@ class _PinPairingModalState extends ConsumerState<PinPairingModal> {
             if (state.errorMessage != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppColors.neonCrimson.withOpacity(0.12),
+                  color: AppColors.neonCrimson.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.neonCrimson.withOpacity(0.4)),
+                  border: Border.all(
+                      color: AppColors.neonCrimson.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: AppColors.neonCrimson, size: 18),
+                    const Icon(Icons.error_outline_rounded,
+                        color: AppColors.neonCrimson, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         state.errorMessage!,
-                        style: const TextStyle(color: AppColors.neonCrimson, fontSize: 12),
+                        style: const TextStyle(
+                            color: AppColors.neonCrimson, fontSize: 12),
                       ),
                     ),
                   ],
@@ -172,11 +179,13 @@ class _PinPairingModalState extends ConsumerState<PinPairingModal> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.5, color: Colors.white),
                       )
                     : const Text(
                         'Confirm & Connect',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.bold),
                       ),
               ),
             ),

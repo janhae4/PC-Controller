@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 
-/// Tactile Stream Deck button tile with neon glow accents.
 class DeckTile extends StatefulWidget {
   final String title;
   final String? subtitle;
@@ -49,58 +48,43 @@ class _DeckTileState extends State<DeckTile> {
             ),
             boxShadow: [
               BoxShadow(
-                color: widget.accentColor.withOpacity(_isPressed ? 0.35 : 0.08),
+                color: widget.accentColor
+                    .withValues(alpha: _isPressed ? 0.35 : 0.08),
                 blurRadius: _isPressed ? 18 : 10,
                 spreadRadius: _isPressed ? 2 : 0,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               // Icon Circle with Neon Glow
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: widget.accentColor.withOpacity(0.12),
+                  color: widget.accentColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: widget.accentColor.withOpacity(0.3)),
+                  border: Border.all(
+                      color: widget.accentColor.withValues(alpha: 0.3)),
                 ),
                 child: Icon(
                   widget.icon,
                   color: widget.accentColor,
-                  size: 26,
+                  size: 14,
                 ),
               ),
 
-              // Title & Subtitle
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.title,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  if (widget.subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.subtitle!,
-                      style: const TextStyle(
-                        color: AppColors.zinc500,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
+              Text(
+                widget.title,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.2,
+                ),
               ),
             ],
           ),

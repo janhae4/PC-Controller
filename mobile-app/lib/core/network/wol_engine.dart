@@ -1,5 +1,4 @@
 import 'dart:io' if (dart.library.html) 'dart:html';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 /// Engine to generate and broadcast Wake-on-LAN (WoL) UDP Magic Packets.
@@ -9,13 +8,15 @@ class WolEngine {
   /// [macAddress] format can be "AA:BB:CC:DD:EE:FF", "AA-BB-CC-DD-EE-FF", or "AABBCCDDEEFF".
   /// [port] defaults to UDP 9 (standard WoL port, or port 7).
   /// [broadcastIp] defaults to "255.255.255.255".
+  /// [targetIp] optional known IP of target PC for directed unicast fallback.
   static Future<bool> sendMagicPacket(
     String macAddress, {
     int port = 9,
     String broadcastIp = '255.255.255.255',
+    String? targetIp,
   }) async {
     if (kIsWeb) {
-      print('[WoL] ⚠️ Wake-on-LAN raw UDP broadcast is not supported in browser sandbox (use Mobile or Desktop app).');
+      debugPrint('[WoL] ⚠️ Wake-on-LAN raw UDP broadcast is not supported in browser sandbox (use Mobile or Desktop app).');
       return false;
     }
 
@@ -24,13 +25,50 @@ class WolEngine {
       final dynamic rawSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
       rawSocket.broadcastEnabled = true;
 
-      final targetAddress = InternetAddress(broadcastIp);
-      final bytesSent = rawSocket.send(packet, targetAddress, port);
-      rawSocket.close();
+      final targets = <InternetAddress>[
+        InternetAddress(broadcastIp),
+      ];
+      if (targetIp != null && targetIp.isNotEmpty && targetIp != broadcastIp) {
+        final parsed = tryParseInternetAddress(targetIp);
+        if (parsed != null) targets.add(parsed);
 
-      return bytesSent == packet.length;
+        // Derive subnet broadcast (e.g. 192.168.1.255 for 192.168.1.155)
+        final parts = targetIp.split('.');
+        if (parts.length == 4) {
+          final subnetIp = '${parts[0]}.${parts[1]}.${parts[2]}.255';
+          final subnetParsed = tryParseInternetAddress(subnetIp);
+          if (subnetParsed != null) targets.add(subnetParsed);
+        }
+      }
+
+      final ports = [port, if (port != 7) 7];
+      int totalSent = 0;
+
+      // Send 3 rapid bursts to survive Wi-Fi packet drops
+      for (int i = 0; i < 3; i++) {
+        for (final addr in targets) {
+          for (final p in ports) {
+            try {
+              final sent = rawSocket.send(packet, addr, p);
+              if (sent == packet.length) totalSent++;
+            } catch (_) {}
+          }
+        }
+        if (i < 2) await Future.delayed(const Duration(milliseconds: 25));
+      }
+
+      rawSocket.close();
+      return totalSent > 0;
     } catch (e) {
       return false;
+    }
+  }
+
+  static InternetAddress? tryParseInternetAddress(String ip) {
+    try {
+      return InternetAddress(ip);
+    } catch (_) {
+      return null;
     }
   }
 

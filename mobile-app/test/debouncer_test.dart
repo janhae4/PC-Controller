@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/core/utils/debouncer.dart';
+import 'package:pc_controller_mobile/core/utils/debouncer.dart';
 
 void main() {
   group('Debouncer Tests', () {

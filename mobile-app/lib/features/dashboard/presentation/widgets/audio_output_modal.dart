@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/protocol_envelope.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/haptic_engine.dart';
+import '../controllers/dashboard_controller.dart';
 
 /// Modal dialog allowing user to select and switch PC audio playback output device.
-class AudioOutputModal extends StatelessWidget {
-  final List<AudioOutputDevice> devices;
-  final ValueChanged<String> onSelectDevice;
+class AudioOutputModal extends ConsumerStatefulWidget {
+  final List<AudioOutputDevice>? devices;
+  final ValueChanged<String>? onSelectDevice;
 
   const AudioOutputModal({
     super.key,
-    required this.devices,
-    required this.onSelectDevice,
+    this.devices,
+    this.onSelectDevice,
   });
 
   static Future<void> show(
     BuildContext context, {
-    required List<AudioOutputDevice> devices,
-    required ValueChanged<String> onSelectDevice,
+    List<AudioOutputDevice>? devices,
+    ValueChanged<String>? onSelectDevice,
   }) {
     return showDialog(
       context: context,
@@ -29,7 +31,25 @@ class AudioOutputModal extends StatelessWidget {
   }
 
   @override
+  ConsumerState<AudioOutputModal> createState() => _AudioOutputModalState();
+}
+
+class _AudioOutputModalState extends ConsumerState<AudioOutputModal> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      ref.read(dashboardControllerProvider.notifier).fetchAudioDevices();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final liveDevices = ref.watch(
+      dashboardControllerProvider.select((s) => s.audioDevices),
+    );
+    final devices = widget.devices ?? liveDevices;
+
     return Dialog(
       backgroundColor: AppColors.zinc900,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -49,7 +69,8 @@ class AudioOutputModal extends StatelessWidget {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.speaker_group_rounded, color: AppColors.neonPurple, size: 22),
+                    Icon(Icons.speaker_group_rounded,
+                        color: AppColors.neonPurple, size: 22),
                     SizedBox(width: 10),
                     Text(
                       'Audio Output Device',
@@ -63,7 +84,8 @@ class AudioOutputModal extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.zinc400),
+                  icon:
+                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
                 ),
               ],
             ),
@@ -79,19 +101,34 @@ class AudioOutputModal extends StatelessWidget {
 
             if (devices.isEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 24),
+                padding: const EdgeInsets.symmetric(vertical: 28),
                 alignment: Alignment.center,
-                child: const Text(
-                  'Default System Speakers Active',
-                  style: TextStyle(color: AppColors.zinc500),
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: AppColors.neonPurple,
+                      ),
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'Scanning audio outputs...',
+                      style: TextStyle(color: AppColors.zinc400, fontSize: 13),
+                    ),
+                  ],
                 ),
               )
             else
               ...devices.map((device) {
-                final isHeadphone = device.name.toLowerCase().contains('headphone') ||
-                    device.name.toLowerCase().contains('headset') ||
-                    device.name.toLowerCase().contains('earphone') ||
-                    device.name.toLowerCase().contains('airpod');
+                final isHeadphone =
+                    device.name.toLowerCase().contains('headphone') ||
+                        device.name.toLowerCase().contains('headset') ||
+                        device.name.toLowerCase().contains('earphone') ||
+                        device.name.toLowerCase().contains('airpod');
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -99,22 +136,29 @@ class AudioOutputModal extends StatelessWidget {
                     color: AppColors.zinc950,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: device.isDefault ? AppColors.neonPurple : AppColors.zinc800,
+                      color: device.isDefault
+                          ? AppColors.neonPurple
+                          : AppColors.zinc800,
                     ),
                   ),
                   child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: device.isDefault
-                            ? AppColors.neonPurple.withOpacity(0.2)
+                            ? AppColors.neonPurple.withValues(alpha: 0.2)
                             : AppColors.zinc900,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
-                        isHeadphone ? Icons.headphones_rounded : Icons.speaker_rounded,
-                        color: device.isDefault ? AppColors.neonPurple : AppColors.zinc400,
+                        isHeadphone
+                            ? Icons.headphones_rounded
+                            : Icons.speaker_rounded,
+                        color: device.isDefault
+                            ? AppColors.neonPurple
+                            : AppColors.zinc400,
                         size: 20,
                       ),
                     ),
@@ -127,11 +171,18 @@ class AudioOutputModal extends StatelessWidget {
                       ),
                     ),
                     trailing: device.isDefault
-                        ? const Icon(Icons.check_circle_rounded, color: AppColors.neonPurple, size: 20)
-                        : null,
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: AppColors.neonPurple, size: 20)
+                      : null,
                     onTap: () {
                       HapticEngine.selection();
-                      onSelectDevice(device.id);
+                      if (widget.onSelectDevice != null) {
+                        widget.onSelectDevice!(device.id);
+                      } else {
+                        ref
+                            .read(dashboardControllerProvider.notifier)
+                            .setAudioDevice(device.id);
+                      }
                       Navigator.of(context).pop();
                     },
                   ),
@@ -148,7 +199,8 @@ class AudioOutputModal extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.zinc800,
                   foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: const Text('Done'),
               ),

@@ -59,15 +59,15 @@ class MediaControlCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isSpotify
-              ? AppColors.neonEmerald.withOpacity(0.4)
+              ? AppColors.neonEmerald.withValues(alpha: 0.4)
               : (isYouTube
-                  ? AppColors.neonCrimson.withOpacity(0.4)
+                  ? AppColors.neonCrimson.withValues(alpha: 0.4)
                   : AppColors.zinc800),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.35),
+            color: Colors.black.withValues(alpha: 0.35),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -87,10 +87,10 @@ class MediaControlCard extends StatelessWidget {
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
                         color: isSpotify
-                            ? AppColors.neonEmerald.withOpacity(0.15)
+                            ? AppColors.neonEmerald.withValues(alpha: 0.15)
                             : (isYouTube
-                                ? AppColors.neonCrimson.withOpacity(0.15)
-                                : AppColors.neonBlue.withOpacity(0.15)),
+                                ? AppColors.neonCrimson.withValues(alpha: 0.15)
+                                : AppColors.neonBlue.withValues(alpha: 0.15)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -162,11 +162,11 @@ class MediaControlCard extends StatelessWidget {
                 ),
                 style: IconButton.styleFrom(
                   backgroundColor: isLivePreviewEnabled
-                      ? AppColors.neonEmerald.withOpacity(0.15)
+                      ? AppColors.neonEmerald.withValues(alpha: 0.15)
                       : AppColors.zinc950,
                   side: BorderSide(
                     color: isLivePreviewEnabled
-                        ? AppColors.neonEmerald.withOpacity(0.4)
+                        ? AppColors.neonEmerald.withValues(alpha: 0.4)
                         : AppColors.zinc800,
                   ),
                 ),
@@ -200,11 +200,11 @@ class MediaControlCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.7),
+                                color: Colors.black.withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                    color:
-                                        AppColors.neonEmerald.withOpacity(0.6)),
+                                    color: AppColors.neonEmerald
+                                        .withValues(alpha: 0.6)),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -305,7 +305,7 @@ class MediaControlCard extends StatelessWidget {
                                 : (isYouTube
                                     ? AppColors.neonCrimson
                                     : AppColors.neonBlue))
-                            .withOpacity(0.4),
+                            .withValues(alpha: 0.4),
                         blurRadius: 14,
                         spreadRadius: 2,
                       ),
@@ -321,7 +321,8 @@ class MediaControlCard extends StatelessWidget {
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
                         key: ValueKey<bool>(
-                            mediaInfo?.playbackStatus.toLowerCase() == 'playing'),
+                            mediaInfo?.playbackStatus.toLowerCase() ==
+                                'playing'),
                         color: Colors.white,
                         size: 34,
                       ),
@@ -386,39 +387,6 @@ class _MediaButton extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: AppColors.zinc800),
-        ),
-      ),
-    );
-  }
-}
-
-class _SeekChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _SeekChip({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticEngine.selection();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.zinc950,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.zinc800),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.zinc400,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
         ),
       ),
     );

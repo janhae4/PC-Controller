@@ -105,10 +105,11 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: _accentColor.withOpacity(0.15),
+                        color: _accentColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.timer_outlined, color: _accentColor, size: 22),
+                      child: Icon(Icons.timer_outlined,
+                          color: _accentColor, size: 22),
                     ),
                     const SizedBox(width: 10),
                     const Text(
@@ -123,7 +124,8 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.zinc400),
+                  icon:
+                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
                 ),
               ],
             ),
@@ -136,9 +138,10 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                 padding: const EdgeInsets.all(14),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: _accentColor.withOpacity(0.12),
+                  color: _accentColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _accentColor.withOpacity(0.4)),
+                  border:
+                      Border.all(color: _accentColor.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -175,10 +178,13 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.neonCrimson,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: const Text('Cancel Timer', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: const Text('Cancel Timer',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -267,7 +273,8 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                   ),
                   Text(
                     'Will ${_selectedMode.toUpperCase()} PC at ${_formatTargetTime()}',
-                    style: const TextStyle(color: AppColors.zinc500, fontSize: 12),
+                    style:
+                        const TextStyle(color: AppColors.zinc500, fontSize: 12),
                   ),
                 ],
               ),
@@ -320,7 +327,7 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                               borderRadius: BorderRadius.circular(3),
                               boxShadow: [
                                 BoxShadow(
-                                  color: _accentColor.withOpacity(0.5),
+                                  color: _accentColor.withValues(alpha: 0.5),
                                   blurRadius: 8,
                                 ),
                               ],
@@ -332,8 +339,10 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: _defaultSpots.map((spotMinutes) {
-                            final isPassedOrSelected = spotMinutes <= _selectedMinutes;
-                            final isExactSelected = spotMinutes == _selectedMinutes;
+                            final isPassedOrSelected =
+                                spotMinutes <= _selectedMinutes;
+                            final isExactSelected =
+                                spotMinutes == _selectedMinutes;
 
                             return GestureDetector(
                               onTap: () {
@@ -348,7 +357,7 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                                   color: isExactSelected
                                       ? _accentColor
                                       : (isPassedOrSelected
-                                          ? _accentColor.withOpacity(0.4)
+                                          ? _accentColor.withValues(alpha: 0.4)
                                           : AppColors.zinc950),
                                   shape: BoxShape.circle,
                                   border: Border.all(
@@ -362,7 +371,8 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                                   boxShadow: isExactSelected
                                       ? [
                                           BoxShadow(
-                                            color: _accentColor.withOpacity(0.6),
+                                            color: _accentColor.withValues(
+                                                alpha: 0.6),
                                             blurRadius: 10,
                                             spreadRadius: 2,
                                           ),
@@ -401,9 +411,13 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                           child: Text(
                             '${spotMinutes}m',
                             style: TextStyle(
-                              color: isExactSelected ? _accentColor : AppColors.zinc500,
+                              color: isExactSelected
+                                  ? _accentColor
+                                  : AppColors.zinc500,
                               fontSize: 11,
-                              fontWeight: isExactSelected ? FontWeight.bold : FontWeight.w500,
+                              fontWeight: isExactSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
                             ),
                           ),
                         );
@@ -466,12 +480,15 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _accentColor,
-                  foregroundColor: _selectedMode == 'sleep' ? Colors.black : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  foregroundColor:
+                      _selectedMode == 'sleep' ? Colors.black : Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
-                child: Text(
-                  'Start ${_selectedMinutes}m Timer (${_selectedMode.toUpperCase()})',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                child: const Text(
+                  'Start',
+                  style: TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -505,7 +522,9 @@ class _ModeButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? accentColor.withOpacity(0.15) : AppColors.zinc950,
+            color: isSelected
+                ? accentColor.withValues(alpha: 0.15)
+                : AppColors.zinc950,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected ? accentColor : AppColors.zinc800,
@@ -515,7 +534,9 @@ class _ModeButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: isSelected ? accentColor : AppColors.zinc500, size: 20),
+              Icon(icon,
+                  color: isSelected ? accentColor : AppColors.zinc500,
+                  size: 20),
               const SizedBox(height: 4),
               Text(
                 label,

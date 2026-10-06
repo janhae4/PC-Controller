@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app.dart';
 import '../../../../core/network/mdns_scanner.dart';
-import '../../../../core/network/protocol_envelope.dart';
 import '../../../../core/network/websocket_client.dart';
+import '../../../../core/network/wol_engine.dart';
 import '../../../../core/security/token_storage.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
@@ -14,22 +14,26 @@ class DiscoveryState {
   final List<DiscoveredDevice> devices;
   final bool isScanning;
   final bool isConnecting;
+  final bool isWaking;
   final String? errorMessage;
   final DiscoveredDevice? selectedDevice;
   final String? lastPairedHost;
   final int? lastPairedPort;
   final String? lastPairedName;
+  final String? lastPairedMac;
   final bool? isRecentOnline;
 
   const DiscoveryState({
     this.devices = const [],
     this.isScanning = false,
     this.isConnecting = false,
+    this.isWaking = false,
     this.errorMessage,
     this.selectedDevice,
     this.lastPairedHost,
     this.lastPairedPort,
     this.lastPairedName,
+    this.lastPairedMac,
     this.isRecentOnline,
   });
 
@@ -37,11 +41,13 @@ class DiscoveryState {
     List<DiscoveredDevice>? devices,
     bool? isScanning,
     bool? isConnecting,
+    bool? isWaking,
     String? errorMessage,
     DiscoveredDevice? selectedDevice,
     String? lastPairedHost,
     int? lastPairedPort,
     String? lastPairedName,
+    String? lastPairedMac,
     bool? isRecentOnline,
     bool clearRecent = false,
   }) {
@@ -49,11 +55,13 @@ class DiscoveryState {
       devices: devices ?? this.devices,
       isScanning: isScanning ?? this.isScanning,
       isConnecting: isConnecting ?? this.isConnecting,
+      isWaking: isWaking ?? this.isWaking,
       errorMessage: errorMessage,
       selectedDevice: selectedDevice ?? this.selectedDevice,
       lastPairedHost: clearRecent ? null : (lastPairedHost ?? this.lastPairedHost),
       lastPairedPort: clearRecent ? null : (lastPairedPort ?? this.lastPairedPort),
       lastPairedName: clearRecent ? null : (lastPairedName ?? this.lastPairedName),
+      lastPairedMac: clearRecent ? null : (lastPairedMac ?? this.lastPairedMac),
       isRecentOnline: clearRecent ? null : (isRecentOnline ?? this.isRecentOnline),
     );
   }
@@ -81,11 +89,13 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
     final host = await _tokenStorage.getPairedHost();
     final port = await _tokenStorage.getPairedPort();
     final name = await _tokenStorage.getPairedHostName();
+    final mac = await _tokenStorage.getPairedMac();
 
     state = state.copyWith(
       lastPairedHost: host,
       lastPairedPort: port,
       lastPairedName: name,
+      lastPairedMac: mac,
     );
 
     // Listen to discovery stream and update online status
@@ -196,8 +206,22 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
       if (token != null && token.isNotEmpty) {
         final authResult = await _wsClient.authenticate(token);
         if (authResult.success) {
+          final macToSave = authResult.mac ?? state.lastPairedMac;
+          if (authResult.mac != null && authResult.mac!.isNotEmpty) {
+            await _tokenStorage.savePairedPC(
+              host: host,
+              port: port,
+              macAddress: authResult.mac,
+              hostName: state.lastPairedName,
+              fingerprint: fingerprint,
+            );
+          }
           await HapticEngine.success();
-          state = state.copyWith(isConnecting: false, isRecentOnline: true);
+          state = state.copyWith(
+            isConnecting: false,
+            isRecentOnline: true,
+            lastPairedMac: macToSave,
+          );
           return true;
         } else {
           // Token expired (PC agent was restarted)
@@ -242,30 +266,39 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
     state = state.copyWith(isConnecting: true, errorMessage: null);
 
     try {
-      // 1. Connect unauthenticated with TLS and certificate pinning
+      // 1. Connect unauthenticated with TLS and certificate pinning (do NOT auto-reconnect during pairing attempt)
       await _wsClient.connect(
         host: device.ip,
         port: device.port,
         fingerprint: device.fingerprint,
         useTls: device.tls,
+        autoReconnect: false,
       );
 
       debugPrint('Connected to ${device.ip}:${device.port} with TLS=${device.tls}, fingerprint=${device.fingerprint}');
 
-      // 2. Perform in-band pairing handshake
-      final result = await _wsClient.pair(pin);
+      // 2. Perform in-band pairing handshake with persistent client device ID & custom device name
+      final clientDeviceId = await _tokenStorage.getOrCreateClientDeviceId();
+      final customName = await _tokenStorage.getCustomDeviceName();
+      final result = await _wsClient.pair(
+        pin,
+        clientName: customName,
+        clientDeviceId: clientDeviceId,
+      );
 
       debugPrint('Pairing result: success=${result.success}, message=${result.message}, token=${result.token}');
 
       if (result.success && result.token != null) {
-        // 3. Persist credentials and TLS fingerprint
+        // 3. Persist credentials, TLS fingerprint, and MAC address
         final activeFp = _wsClient.currentFingerprint ?? device.fingerprint;
+        final macToSave = result.mac ?? device.mac ?? state.lastPairedMac;
         await _tokenStorage.saveToken(result.token!);
         await _tokenStorage.savePairedPC(
           host: device.ip,
           port: device.port,
           hostName: device.name,
           fingerprint: activeFp,
+          macAddress: macToSave,
         );
 
         await HapticEngine.success();
@@ -275,9 +308,11 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
           lastPairedHost: device.ip,
           lastPairedPort: device.port,
           lastPairedName: device.name,
+          lastPairedMac: macToSave,
         );
         return true;
       } else {
+        await _wsClient.disconnect();
         await HapticEngine.error();
         state = state.copyWith(
           isConnecting: false,
@@ -286,6 +321,7 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         return false;
       }
     } catch (e) {
+      await _wsClient.disconnect();
       await HapticEngine.error();
       state = state.copyWith(
         isConnecting: false,
@@ -295,7 +331,7 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
     }
   }
 
-  /// Parses QR payload and initiates pairing.
+  /// Parses QR payload and initiates pairing with automatic fallback across candidates.
   Future<bool> pairWithQr(String qrData) async {
     try {
       String ip = '';
@@ -303,7 +339,9 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
       String pin = '';
       String name = 'PC Host';
       String? fingerprint;
+      String? mac;
       bool tls = true;
+      List<String> altIps = [];
 
       if (qrData.startsWith('pcremote://')) {
         final uri = Uri.parse(qrData);
@@ -312,7 +350,12 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         pin = uri.queryParameters['pin'] ?? '';
         name = uri.queryParameters['name'] ?? 'PC ($ip)';
         fingerprint = uri.queryParameters['fp'];
+        mac = uri.queryParameters['mac'];
         tls = uri.queryParameters['tls'] == 'true' || (fingerprint != null && fingerprint.isNotEmpty);
+        final altParam = uri.queryParameters['alt'];
+        if (altParam != null && altParam.isNotEmpty) {
+          altIps = altParam.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+        }
       } else if (qrData.startsWith('{')) {
         final map = json.decode(qrData) as Map<String, dynamic>;
         ip = map['ip'] as String? ?? '';
@@ -320,11 +363,15 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         pin = map['pin'] as String? ?? '';
         name = map['name'] as String? ?? 'PC ($ip)';
         fingerprint = map['fp'] as String?;
+        mac = map['mac'] as String?;
         tls = map['tls'] == true || (fingerprint != null && fingerprint.isNotEmpty);
+        if (map['alt'] is List) {
+          altIps = (map['alt'] as List).map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+        }
       } else if (qrData.length == 4 && int.tryParse(qrData) != null) {
         pin = qrData;
         if (state.selectedDevice != null) {
-          return pairWithPin(pin);
+          return await pairWithPin(pin);
         }
       }
 
@@ -333,21 +380,95 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         return false;
       }
 
-      final device = DiscoveredDevice(
-        id: '$ip:$port',
-        name: name,
-        host: ip,
-        ip: ip,
-        port: port,
-        tls: tls,
-        fingerprint: fingerprint,
-      );
+      // Check if this host is already discovered on local Wi-Fi (via mDNS or subnet probe)
+      DiscoveredDevice? knownDevice;
+      if (fingerprint != null && fingerprint.isNotEmpty) {
+        final cleanFp = fingerprint.replaceAll(':', '').toLowerCase();
+        for (final d in state.devices) {
+          if (d.fingerprint != null && d.fingerprint!.replaceAll(':', '').toLowerCase() == cleanFp) {
+            knownDevice = d;
+            break;
+          }
+        }
+      }
+      if (knownDevice == null && name.isNotEmpty) {
+        for (final d in state.devices) {
+          if (d.name == name || d.host == name) {
+            knownDevice = d;
+            break;
+          }
+        }
+      }
 
-      return pairWithPin(pin, targetDevice: device);
+      // Prioritize candidate IPs:
+      // If a known device answered on local Wi-Fi, try that IP first!
+      final candidateIps = <String>[
+        if (knownDevice != null && knownDevice.ip.isNotEmpty) knownDevice.ip,
+        ip,
+        ...altIps,
+      ].toSet().where((addr) => addr.isNotEmpty && !addr.startsWith('127.')).toList();
+
+      for (final candidateIp in candidateIps) {
+        final device = DiscoveredDevice(
+          id: '$candidateIp:$port',
+          name: name,
+          host: candidateIp,
+          ip: candidateIp,
+          port: port,
+          tls: tls,
+          fingerprint: fingerprint ?? knownDevice?.fingerprint,
+          mac: mac ?? knownDevice?.mac,
+        );
+
+        debugPrint('[pairWithQr] 🔍 Trying candidate endpoint: $candidateIp:$port (MAC: ${device.mac})');
+        final success = await pairWithPin(pin, targetDevice: device);
+        if (success) {
+          return true;
+        }
+      }
+
+      return false;
     } catch (e) {
       state = state.copyWith(errorMessage: 'Failed to parse QR code: $e');
       return false;
     }
+  }
+
+  /// Sends a resilient multi-target Wake-on-LAN Magic Packet burst to wake the offline PC.
+  Future<bool> wakeRecentPc({String? manualMac}) async {
+    final mac = manualMac ?? state.lastPairedMac ?? await _tokenStorage.getPairedMac();
+    final host = state.lastPairedHost;
+    if (mac == null || mac.isEmpty) {
+      state = state.copyWith(
+        errorMessage: 'No MAC address saved for this PC. Connect once while PC is on, or enter MAC.',
+      );
+      return false;
+    }
+
+    if (manualMac != null && manualMac.isNotEmpty) {
+      await _tokenStorage.savePairedPC(
+        host: host ?? '',
+        port: state.lastPairedPort ?? 8080,
+        macAddress: manualMac,
+      );
+    }
+
+    await HapticEngine.medium();
+    state = state.copyWith(isWaking: true, errorMessage: null, lastPairedMac: mac);
+
+    try {
+      final success = await WolEngine.sendMagicPacket(mac, targetIp: host);
+      if (success) {
+        await HapticEngine.success();
+      }
+    } catch (_) {}
+
+    // Trigger local Wi-Fi scan to detect when PC turns on
+    startDiscovery();
+
+    await Future.delayed(const Duration(milliseconds: 1500));
+    state = state.copyWith(isWaking: false);
+    return true;
   }
 
   /// Probes remote PC's TLS certificate to extract SHA-256 fingerprint for SAS verification.

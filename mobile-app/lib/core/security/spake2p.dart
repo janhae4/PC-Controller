@@ -1,9 +1,10 @@
+// ignore_for_file: non_constant_identifier_names
+
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 
-// --- Ed25519 Pure Dart Point Arithmetic ---
 
 final BigInt _p = (BigInt.one << 255) - BigInt.from(19);
 final BigInt _order = (BigInt.one << 252) + BigInt.parse('27742317777372353535851937790883648493');
@@ -185,7 +186,7 @@ class Spake2PlusClient {
   BigInt? _xScalar;
   BigInt? _w0;
   BigInt? _w1;
-  EdPoint? _X_point;
+  EdPoint? _XPoint;
   Uint8List? _salt;
   SpakeKeys? _keys;
 
@@ -194,7 +195,7 @@ class Spake2PlusClient {
   BigInt? get xScalar => _xScalar;
   BigInt? get w0 => _w0;
   BigInt? get w1 => _w1;
-  EdPoint? get X_point => _X_point;
+  EdPoint? get XPoint => _XPoint;
 
   /// Step 1: Generate Client Share X
   String generateShareA() {
@@ -237,25 +238,25 @@ class Spake2PlusClient {
     _xScalar = x % _order;
     if (_xScalar == BigInt.zero) _xScalar = BigInt.one;
 
-    _X_point = EdPoint.base.multiply(_xScalar!).add(mPoint.multiply(_w0!));
-    return _X_point!.toHex();
+    _XPoint = EdPoint.base.multiply(_xScalar!).add(mPoint.multiply(_w0!));
+    return _XPoint!.toHex();
   }
 
   /// Step 2: Handle Server Share B (Y) and verify confirmB
   bool handleServerResponse(String shareBHex, String confirmBHex) {
-    if (_X_point == null || _xScalar == null || _w0 == null || _w1 == null || _salt == null) {
+    if (_XPoint == null || _xScalar == null || _w0 == null || _w1 == null || _salt == null) {
       return false;
     }
 
     try {
-      final Y_point = EdPoint.fromHex(shareBHex);
+      final YPoint = EdPoint.fromHex(shareBHex);
 
       // Z = x * (Y - w0 * N)
-      final Z_point = Y_point.subtract(nPoint.multiply(_w0!)).multiply(_xScalar!);
+      final ZPoint = YPoint.subtract(nPoint.multiply(_w0!)).multiply(_xScalar!);
       // V = w1 * (Y - w0 * N)
-      final V_point = Y_point.subtract(nPoint.multiply(_w0!)).multiply(_w1!);
+      final VPoint = YPoint.subtract(nPoint.multiply(_w0!)).multiply(_w1!);
 
-      _keys = deriveSpakeKeys(Z_point, V_point, _X_point!, Y_point, _salt!);
+      _keys = deriveSpakeKeys(ZPoint, VPoint, _XPoint!, YPoint, _salt!);
 
       final expectedConfirmB = _keys!.cB.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
       return expectedConfirmB.toLowerCase() == confirmBHex.toLowerCase();

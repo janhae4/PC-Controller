@@ -65,6 +65,8 @@ interface ServerInfo {
   connectedClients: number;
   tls?: boolean;
   fingerprint?: string;
+  altIps?: string[];
+  mac?: string;
 }
 
 interface TelemetryStats {
@@ -261,11 +263,17 @@ export default function App() {
     }
   };
 
-  const generateQR = useCallback(async (ip: string, port: number, pinCode: string, hostname: string, fingerprint?: string) => {
+  const generateQR = useCallback(async (ip: string, port: number, pinCode: string, hostname: string, fingerprint?: string, altIps?: string[], mac?: string) => {
     try {
       let payload = `pcremote://${ip}:${port}?pin=${pinCode}&name=${encodeURIComponent(hostname)}`;
       if (fingerprint) {
         payload += `&fp=${encodeURIComponent(fingerprint)}&tls=true`;
+      }
+      if (mac) {
+        payload += `&mac=${encodeURIComponent(mac)}`;
+      }
+      if (altIps && altIps.length > 0) {
+        payload += `&alt=${encodeURIComponent(altIps.join(','))}`;
       }
       const url = await QRCode.toDataURL(payload, {
         width: 260,
@@ -289,7 +297,7 @@ export default function App() {
         if (info && info.pin) {
           setServerInfo(info);
           setPin(info.pin);
-          generateQR(info.ip, info.port, info.pin, info.hostname, info.fingerprint);
+          generateQR(info.ip, info.port, info.pin, info.hostname, info.fingerprint, info.altIps, info.mac);
         }
 
         if (typeof electron.getDesktopSettings === 'function') {
@@ -366,7 +374,7 @@ export default function App() {
             setServerInfo(latestInfo);
             if (latestInfo.pin !== pin) {
               setPin(latestInfo.pin);
-              generateQR(latestInfo.ip, latestInfo.port, latestInfo.pin, latestInfo.hostname, latestInfo.fingerprint);
+              generateQR(latestInfo.ip, latestInfo.port, latestInfo.pin, latestInfo.hostname, latestInfo.fingerprint, latestInfo.altIps);
             }
             if (latestInfo.pinExpiresAt) {
               const rem = Math.max(0, Math.floor((latestInfo.pinExpiresAt - Date.now()) / 1000));
@@ -375,7 +383,7 @@ export default function App() {
                 // Expired: proactively request a fresh PIN from main process
                 electron.regeneratePin().then((newPin: string) => {
                   setPin(newPin);
-                  generateQR(latestInfo.ip, latestInfo.port, newPin, latestInfo.hostname, latestInfo.fingerprint);
+                  generateQR(latestInfo.ip, latestInfo.port, newPin, latestInfo.hostname, latestInfo.fingerprint, latestInfo.altIps);
                 }).catch(() => {});
               }
             }
@@ -415,7 +423,10 @@ export default function App() {
       try {
         await electron.disconnectClient(id);
         const updated = await electron.getConnectedDevices();
-        if (updated) setDevicesData(updated);
+        if (updated) {
+          setDevicesData(updated);
+          setDesktopSettings((prev) => ({ ...prev, pairedDeviceCount: updated.pairedDevices.length }));
+        }
       } catch (err) {
         console.error('Failed to disconnect client:', err);
       }
@@ -451,6 +462,9 @@ export default function App() {
       if (serverInfo.fingerprint) {
         payload += `&fp=${encodeURIComponent(serverInfo.fingerprint)}&tls=true`;
       }
+      if (serverInfo.altIps && serverInfo.altIps.length > 0) {
+        payload += `&alt=${encodeURIComponent(serverInfo.altIps.join(','))}`;
+      }
       navigator.clipboard.writeText(payload);
       setQrCopied(true);
       setTimeout(() => setQrCopied(false), 2000);
@@ -463,7 +477,7 @@ export default function App() {
         const newPin = await electron.regeneratePin();
         setPin(newPin);
         if (serverInfo) {
-          generateQR(serverInfo.ip, serverInfo.port, newPin, serverInfo.hostname, serverInfo.fingerprint);
+          generateQR(serverInfo.ip, serverInfo.port, newPin, serverInfo.hostname, serverInfo.fingerprint, serverInfo.altIps);
         }
         return;
       } catch (err) {}
@@ -626,14 +640,6 @@ export default function App() {
           <div className="flex flex-col items-center w-full max-w-[280px] mx-auto my-auto">
             {/* QR Code Container */}
             <div className="relative p-2 bg-white rounded-xl shadow-lg shadow-cyan-950/20 border border-zinc-700/40 mb-2.5 transition-transform hover:scale-[1.01]">
-              <button
-                onClick={handleCopyQr}
-                title={qrCopied ? 'Copied QR Payload!' : 'Copy QR Code payload'}
-                className="absolute -top-1 -right-5 z-10 flex items-center gap-1 py-1 px-2 rounded-lg bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[10px] font-semibold transition-all shadow-md backdrop-blur-sm border border-zinc-700 active:scale-95"
-              >
-                {qrCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-cyan-400" />}
-              </button>
-
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}

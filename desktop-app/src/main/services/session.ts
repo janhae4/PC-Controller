@@ -10,6 +10,7 @@ export interface PairedDevice {
   token: string;
   deviceName: string;
   ip: string;
+  deviceId?: string;
   pairedAt: number;
   lastConnectedAt: number;
   expiresAt?: number;
@@ -75,15 +76,31 @@ export class SessionService {
         const data = JSON.parse(jsonStr);
         if (Array.isArray(data)) {
           const now = Date.now();
+          const initialCount = data.length;
           this.pairedDevices.clear();
+          // Deduplicate entries by deviceId, deviceName, or IP so repeated pairs do not accumulate
           for (const item of data) {
             if (item && item.token) {
               const isLifetimeExpired = item.pairedAt && now > item.pairedAt + TOKEN_MAX_LIFETIME_MS;
               const isIdleExpired = item.lastConnectedAt && now > item.lastConnectedAt + TOKEN_IDLE_TIMEOUT_MS;
               if (!isLifetimeExpired && !isIdleExpired) {
+                // If an entry with the same deviceId, same IP, or same deviceName already exists, keep the newer one
+                const cleanItemIp = item.ip ? item.ip.replace(/^.*:/, '') : '';
+                for (const [existingToken, existing] of this.pairedDevices.entries()) {
+                  const cleanExistingIp = existing.ip ? existing.ip.replace(/^.*:/, '') : '';
+                  const matchDeviceId = Boolean(item.deviceId && existing.deviceId && item.deviceId === existing.deviceId);
+                  const matchIp = Boolean(cleanItemIp && cleanItemIp !== 'unknown' && cleanItemIp === cleanExistingIp);
+                  const matchDeviceName = Boolean(item.deviceName && existing.deviceName && item.deviceName === existing.deviceName);
+                  if (matchDeviceId || matchIp || matchDeviceName) {
+                    this.pairedDevices.delete(existingToken);
+                  }
+                }
                 this.pairedDevices.set(item.token, item);
               }
             }
+          }
+          if (this.pairedDevices.size !== initialCount) {
+            this.savePairedDevices();
           }
         }
         console.log(`[SessionService] Loaded ${this.pairedDevices.size} active remembered paired device(s)`);
@@ -174,12 +191,28 @@ export class SessionService {
     return new Spake2PlusServerSession(this.spakeVerifier);
   }
 
-  public registerPairedDevice(deviceName: string, ip: string): string {
+  public registerPairedDevice(deviceName: string, ip: string, deviceId?: string): string {
+    const cleanIp = ip.replace(/^.*:/, '') || 'unknown';
+
+    // Remove any existing registered device with the same deviceId, same IP, or same deviceName
+    for (const [existingToken, existing] of this.pairedDevices.entries()) {
+      const cleanExistingIp = existing.ip ? existing.ip.replace(/^.*:/, '') : '';
+      const matchDeviceId = Boolean(deviceId && existing.deviceId && deviceId === existing.deviceId);
+      const matchIp = Boolean(cleanIp !== 'unknown' && cleanIp === cleanExistingIp);
+      const matchName = Boolean(deviceName && existing.deviceName && deviceName.toLowerCase() === existing.deviceName.toLowerCase());
+
+      if (matchDeviceId || matchIp || matchName) {
+        console.log(`[SessionService] 🔄 Replacing existing paired device entry for '${existing.deviceName}' (${existing.ip})`);
+        this.pairedDevices.delete(existingToken);
+      }
+    }
+
     const token = uuidv4();
     const device: PairedDevice = {
       token,
       deviceName: deviceName || 'Mobile Device',
       ip: ip || 'unknown',
+      deviceId,
       pairedAt: Date.now(),
       lastConnectedAt: Date.now(),
     };
@@ -195,7 +228,8 @@ export class SessionService {
   public async verifyPIN(
     pin?: string,
     deviceName: string = 'Mobile Device',
-    ip: string = 'unknown'
+    ip: string = 'unknown',
+    deviceId?: string
   ): Promise<{ success: boolean; token?: string; error?: string }> {
     const cleanIp = ip.replace(/^.*:/, '') || 'unknown';
 
@@ -240,7 +274,7 @@ export class SessionService {
 
     // Success: Reset failed attempts for this IP
     this.failedAttempts.delete(cleanIp);
-    const token = this.registerPairedDevice(deviceName, ip);
+    const token = this.registerPairedDevice(deviceName, ip, deviceId);
 
     // Auto-rotate PIN after successful pairing for defense-in-depth
     this.regeneratePIN(5);

@@ -1,6 +1,6 @@
 {
   "name": "pc-control-desktop",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "description": "Local PC Controller - Desktop Electron Agent",
   "author": "hlchy",
   "type": "module",

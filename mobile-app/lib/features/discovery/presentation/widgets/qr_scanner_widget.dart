@@ -43,6 +43,7 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
       torchEnabled: false,
+      formats: const [BarcodeFormat.qrCode],
     );
   }
 
@@ -57,6 +58,27 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
 
   bool _isLocked = false;
 
+  Future<void> _startScanner() async {
+    if (!mounted) return;
+    try {
+      if (!_scannerController.value.isRunning) {
+        await _scannerController.start();
+      }
+    } catch (e) {
+      debugPrint('[QR Scanner] _startScanner error: $e');
+    }
+  }
+
+  Future<void> _stopScanner() async {
+    try {
+      if (_scannerController.value.isRunning) {
+        await _scannerController.stop();
+      }
+    } catch (e) {
+      debugPrint('[QR Scanner] _stopScanner error: $e');
+    }
+  }
+
   void _handleBarcodeDetected(BarcodeCapture capture) {
     if (_hasScanned || _isLocked) return;
     for (final barcode in capture.barcodes) {
@@ -69,7 +91,7 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
 
         HapticEngine.medium();
         _animController.stop();
-        _scannerController.stop();
+        _stopScanner();
         widget.onScanned(val.trim());
 
         _cooldownTimer?.cancel();
@@ -80,7 +102,7 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
               _isLocked = false;
             });
             _animController.repeat(reverse: true);
-            _scannerController.start();
+            _startScanner();
           }
         });
         break;
@@ -123,6 +145,9 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
     } else if (error.errorCode == MobileScannerErrorCode.unsupported) {
       title = 'Camera unsupported';
       detail = 'Camera scanning is not supported on this device.';
+    } else if (detail.toLowerCase().contains('getclass') || detail.toLowerCase().contains('null object')) {
+      title = 'Camera Initializing';
+      detail = 'Initializing ML Kit barcode model. Please tap Retry below.';
     } else if (detail.isEmpty) {
       detail = 'Code: ${error.errorCode.name}';
     }
@@ -162,10 +187,8 @@ class _QrScannerWidgetState extends State<QrScannerWidget>
             const SizedBox(height: 10),
             ElevatedButton.icon(
               onPressed: () async {
-                try {
-                  await _scannerController.stop();
-                  await _scannerController.start();
-                } catch (_) {}
+                await _stopScanner();
+                await _startScanner();
               },
               icon: const Icon(Icons.refresh_rounded, size: 14),
               label: const Text('Retry Camera', style: TextStyle(fontSize: 12)),

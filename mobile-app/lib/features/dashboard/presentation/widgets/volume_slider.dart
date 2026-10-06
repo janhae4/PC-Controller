@@ -27,7 +27,8 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveVolume = (_localDragValue?.round() ?? widget.volume).clamp(0, 100);
+    final effectiveVolume =
+        (_localDragValue?.round() ?? widget.volume).clamp(0, 100);
 
     IconData volIcon = Icons.volume_up_rounded;
     if (widget.isMuted || effectiveVolume == 0) {
@@ -52,7 +53,8 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.graphic_eq_rounded, color: AppColors.neonPurple, size: 20),
+                  const Icon(Icons.graphic_eq_rounded,
+                      color: AppColors.neonPurple, size: 20),
                   const SizedBox(width: 8),
                   const Text(
                     'MASTER AUDIO',
@@ -68,19 +70,26 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                     GestureDetector(
                       onTap: widget.onSwitchOutput,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.neonPurple.withOpacity(0.12),
+                          color: AppColors.neonPurple.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.neonPurple.withOpacity(0.3)),
+                          border: Border.all(
+                              color:
+                                  AppColors.neonPurple.withValues(alpha: 0.3)),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.speaker_rounded, size: 12, color: AppColors.neonPurple),
+                            Icon(Icons.speaker_rounded,
+                                size: 12, color: AppColors.neonPurple),
                             SizedBox(width: 4),
                             Text(
                               'Outputs',
-                              style: TextStyle(color: AppColors.neonPurple, fontSize: 10, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  color: AppColors.neonPurple,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -92,7 +101,9 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
               Text(
                 widget.isMuted ? 'MUTED' : '$effectiveVolume%',
                 style: TextStyle(
-                  color: widget.isMuted ? AppColors.neonCrimson : AppColors.neonPurple,
+                  color: widget.isMuted
+                      ? AppColors.neonCrimson
+                      : AppColors.neonPurple,
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
@@ -109,11 +120,13 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
               IconButton(
                 onPressed: widget.onToggleMute,
                 icon: Icon(volIcon),
-                color: widget.isMuted ? AppColors.neonCrimson : AppColors.neonPurple,
+                color: widget.isMuted
+                    ? AppColors.neonCrimson
+                    : AppColors.neonPurple,
                 style: IconButton.styleFrom(
                   backgroundColor: widget.isMuted
-                      ? AppColors.neonCrimson.withOpacity(0.15)
-                      : AppColors.neonPurple.withOpacity(0.12),
+                      ? AppColors.neonCrimson.withValues(alpha: 0.15)
+                      : AppColors.neonPurple.withValues(alpha: 0.12),
                   padding: const EdgeInsets.all(10),
                 ),
               ),
@@ -122,15 +135,19 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
               Expanded(
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: widget.isMuted ? AppColors.zinc600 : AppColors.neonPurple,
+                    activeTrackColor: widget.isMuted
+                        ? AppColors.zinc600
+                        : AppColors.neonPurple,
                     inactiveTrackColor: AppColors.zinc950,
                     thumbColor: Colors.white,
-                    overlayColor: AppColors.neonPurple.withOpacity(0.2),
+                    overlayColor: AppColors.neonPurple.withValues(alpha: 0.2),
                     trackHeight: 6,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+                    thumbShape:
+                        const RoundSliderThumbShape(enabledThumbRadius: 9),
                   ),
                   child: Slider(
-                    value: (_localDragValue ?? widget.volume.toDouble()).clamp(0, 100),
+                    value: (_localDragValue ?? widget.volume.toDouble())
+                        .clamp(0, 100),
                     min: 0,
                     max: 100,
                     onChanged: (val) {

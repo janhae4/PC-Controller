@@ -13,10 +13,12 @@ class AutoLockSettingsModal extends StatefulWidget {
     required this.onToggle,
   });
 
-  static Future<void> show(BuildContext context, {required bool isArmed, required ValueChanged<bool> onToggle}) {
+  static Future<void> show(BuildContext context,
+      {required bool isArmed, required ValueChanged<bool> onToggle}) {
     return showDialog(
       context: context,
-      builder: (ctx) => AutoLockSettingsModal(isArmed: isArmed, onToggle: onToggle),
+      builder: (ctx) =>
+          AutoLockSettingsModal(isArmed: isArmed, onToggle: onToggle),
     );
   }
 
@@ -56,16 +58,17 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: AppColors.neonCrimson.withOpacity(0.12),
+                        color: AppColors.neonCrimson.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.security_rounded, color: AppColors.neonCrimson, size: 22),
+                      child: const Icon(Icons.security_rounded,
+                          color: AppColors.neonCrimson, size: 22),
                     ),
                     const SizedBox(width: 10),
                     const Text(
-                      'Departure Auto-Lock',
+                      'Auto-Lock',
                       maxLines: 2,
-                      overflow:  TextOverflow.ellipsis,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 18,
@@ -76,7 +79,8 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.zinc400),
+                  icon:
+                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
                 ),
               ],
             ),
@@ -90,7 +94,9 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                 color: AppColors.zinc950,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: _armed ? AppColors.neonCrimson.withOpacity(0.4) : AppColors.zinc800,
+                  color: _armed
+                      ? AppColors.neonCrimson.withValues(alpha: 0.4)
+                      : AppColors.zinc800,
                 ),
               ),
               child: Row(
@@ -103,7 +109,9 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                         Text(
                           _armed ? 'Auto-Lock ARMED' : 'Auto-Lock Disarmed',
                           style: TextStyle(
-                            color: _armed ? AppColors.neonCrimson : AppColors.textPrimary,
+                            color: _armed
+                                ? AppColors.neonCrimson
+                                : AppColors.textPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -111,14 +119,15 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                         const SizedBox(height: 2),
                         const Text(
                           'Locks PC when you leave Wi-Fi or connection drops',
-                          style: TextStyle(color: AppColors.zinc400, fontSize: 12),
+                          style:
+                              TextStyle(color: AppColors.zinc400, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
                   Switch(
                     value: _armed,
-                    activeColor: AppColors.neonCrimson,
+                    activeThumbColor: AppColors.neonCrimson,
                     onChanged: (val) {
                       HapticEngine.medium();
                       setState(() => _armed = val);
@@ -144,17 +153,22 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                 children: [
                   Text(
                     '🛡️ Dual-Layer Protection Mechanism:',
-                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
+                    style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13),
                   ),
                   SizedBox(height: 6),
                   Text(
                     '• Layer 1 (Client): Immediately sends a lock command when your phone disconnects from the Wi-Fi network.',
-                    style: TextStyle(color: AppColors.zinc400, fontSize: 12, height: 1.35),
+                    style: TextStyle(
+                        color: AppColors.zinc400, fontSize: 12, height: 1.35),
                   ),
                   SizedBox(height: 4),
                   Text(
                     '• Layer 2 (Host Watchdog): If phone turns off or signal drops instantly, PC automatically locks after 10s without heartbeat.',
-                    style: TextStyle(color: AppColors.zinc400, fontSize: 12, height: 1.35),
+                    style: TextStyle(
+                        color: AppColors.zinc400, fontSize: 12, height: 1.35),
                   ),
                 ],
               ),
@@ -170,9 +184,11 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.zinc800,
                   foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text('Close',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
           ],

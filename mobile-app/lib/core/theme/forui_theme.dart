@@ -49,7 +49,8 @@ class AppTheme {
           backgroundColor: AppColors.neonCyan,
           foregroundColor: Colors.black,
           textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
@@ -59,7 +60,8 @@ class AppTheme {
         fillColor: AppColors.darkSlot,
         hintStyle: const TextStyle(color: AppColors.zinc600, fontSize: 13),
         labelStyle: const TextStyle(color: AppColors.zinc400, fontSize: 13),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.border),
@@ -77,7 +79,7 @@ class AppTheme {
         activeTrackColor: AppColors.neonCyan,
         inactiveTrackColor: AppColors.zinc800,
         thumbColor: Colors.white,
-        overlayColor: AppColors.neonCyan.withOpacity(0.2),
+        overlayColor: AppColors.neonCyan.withValues(alpha: 0.2),
         trackHeight: 6,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
       ),

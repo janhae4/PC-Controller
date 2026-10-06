@@ -108,8 +108,7 @@ jobs:
             --dart-define=APP_VERSION="$VERSION" \
             --dart-define=BUILD_NUMBER="${{ github.run_number }}" \
             --obfuscate \
-            --split-debug-info=./symbols/android \
-            --strip
+            --split-debug-info=./symbols/android
 
       - name: Rename APK for Distribution
         run: |

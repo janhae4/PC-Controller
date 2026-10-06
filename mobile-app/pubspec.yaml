@@ -1,7 +1,7 @@
 name: pc_controller_mobile
 description: "Local PC Controller Mobile App (Stream Deck & Departure Auto-Lock)"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.4+4
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

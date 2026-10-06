@@ -18,7 +18,8 @@ class RemoteKeyboardModal extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<RemoteKeyboardModal> createState() => _RemoteKeyboardModalState();
+  ConsumerState<RemoteKeyboardModal> createState() =>
+      _RemoteKeyboardModalState();
 }
 
 class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
@@ -70,7 +71,8 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.keyboard_rounded, color: AppColors.neonBlue, size: 20),
+                  Icon(Icons.keyboard_rounded,
+                      color: AppColors.neonBlue, size: 20),
                   SizedBox(width: 8),
                   Text(
                     'Remote Keyboard',
@@ -83,7 +85,8 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
                 ],
               ),
               IconButton(
-                icon: const Icon(Icons.close_rounded, color: AppColors.zinc400, size: 20),
+                icon: const Icon(Icons.close_rounded,
+                    color: AppColors.zinc400, size: 20),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
@@ -99,12 +102,22 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
                 _KeyPill(label: 'Esc', onTap: () => controller.sendEsc()),
                 _KeyPill(label: 'Tab', onTap: () => controller.sendTab()),
                 _KeyPill(label: '⊞ Win', onTap: () => controller.sendWin()),
-                _KeyPill(label: 'Win+D', onTap: () => controller.sendShowDesktop()),
-                _KeyPill(label: 'Alt+Tab', onTap: () => controller.sendAltTab()),
-                _KeyPill(label: 'Ctrl+C', onTap: () => controller.sendKey('c', modifiers: ['ctrl'])),
-                _KeyPill(label: 'Ctrl+V', onTap: () => controller.sendKey('v', modifiers: ['ctrl'])),
-                _KeyPill(label: 'Ctrl+Z', onTap: () => controller.sendKey('z', modifiers: ['ctrl'])),
-                _KeyPill(label: '⌫ Backspace', onTap: () => controller.sendBackspace()),
+                _KeyPill(
+                    label: 'Win+D', onTap: () => controller.sendShowDesktop()),
+                _KeyPill(
+                    label: 'Alt+Tab', onTap: () => controller.sendAltTab()),
+                _KeyPill(
+                    label: 'Ctrl+C',
+                    onTap: () => controller.sendKey('c', modifiers: ['ctrl'])),
+                _KeyPill(
+                    label: 'Ctrl+V',
+                    onTap: () => controller.sendKey('v', modifiers: ['ctrl'])),
+                _KeyPill(
+                    label: 'Ctrl+Z',
+                    onTap: () => controller.sendKey('z', modifiers: ['ctrl'])),
+                _KeyPill(
+                    label: '⌫ Backspace',
+                    onTap: () => controller.sendBackspace()),
               ],
             ),
           ),
@@ -118,13 +131,15 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
                 child: TextField(
                   controller: _textController,
                   focusNode: _focusNode,
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
+                  style: const TextStyle(
+                      color: AppColors.textPrimary, fontSize: 15),
                   decoration: InputDecoration(
                     hintText: 'Type text to send to PC...',
                     hintStyle: const TextStyle(color: AppColors.zinc600),
                     filled: true,
                     fillColor: AppColors.zinc950,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: AppColors.zinc800),
@@ -146,8 +161,10 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.neonBlue,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: const Icon(Icons.send_rounded, size: 20),
               ),
@@ -170,11 +187,15 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
                 );
               }
             },
-            icon: const Icon(Icons.content_paste_go_rounded, size: 18, color: AppColors.neonCyan),
-            label: const Text('Paste Phone Clipboard to PC (Ctrl+V)', style: TextStyle(color: AppColors.neonCyan, fontSize: 13)),
+            icon: const Icon(Icons.content_paste_go_rounded,
+                size: 18, color: AppColors.neonCyan),
+            label: const Text('Paste Phone Clipboard to PC (Ctrl+V)',
+                style: TextStyle(color: AppColors.neonCyan, fontSize: 13)),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: AppColors.neonCyan.withOpacity(0.4)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side:
+                  BorderSide(color: AppColors.neonCyan.withValues(alpha: 0.4)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
               padding: const EdgeInsets.symmetric(vertical: 11),
             ),
           ),

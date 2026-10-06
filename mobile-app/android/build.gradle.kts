@@ -17,6 +17,7 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    project.ext.set("dev.steenbakker.mobile_scanner.useUnbundled", "false")
 }
 
 tasks.register<Delete>("clean") {

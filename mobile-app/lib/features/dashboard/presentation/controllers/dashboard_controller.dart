@@ -144,6 +144,8 @@ class DashboardController extends StateNotifier<DashboardState> {
     });
   }
 
+  bool _isFetchingPreview = false;
+
   // --- Screen & Video Live Preview ---
 
   void toggleLivePreview(bool enabled) {
@@ -151,36 +153,50 @@ class DashboardController extends StateNotifier<DashboardState> {
     state = state.copyWith(isLivePreviewEnabled: enabled);
     _screenPreviewTimer?.cancel();
     _screenPreviewTimer = null;
+    _isFetchingPreview = false;
 
     if (enabled) {
-      fetchScreenPreview();
-      // Poll live screen frame every 800ms
-      _screenPreviewTimer =
-          Timer.periodic(const Duration(milliseconds: 800), (_) {
-        if (state.isLivePreviewEnabled && _wsClient.isAuthenticated) {
-          fetchScreenPreview();
-        }
-      });
+      _startAdaptivePreviewLoop();
     }
   }
 
-  Future<void> fetchScreenPreview() async {
-    final env = MessageEnvelope.getScreenPreview();
-    final res = await _wsClient.sendRequest(env);
-    if (res != null && res.isAck) {
-      final payload = res.payload;
-      final dynamic rawData = payload['data'] ?? payload;
-      if (rawData is Map<String, dynamic>) {
-        final b64 =
-            (rawData['image_base64'] ?? payload['image_base64']) as String?;
-        if (b64 != null && b64.isNotEmpty) {
-          state = state.copyWith(screenPreviewBase64: b64);
-        }
-      } else if (payload['image_base64'] is String &&
-          (payload['image_base64'] as String).isNotEmpty) {
-        state = state.copyWith(
-            screenPreviewBase64: payload['image_base64'] as String);
+  void _startAdaptivePreviewLoop() {
+    if (!state.isLivePreviewEnabled || !_wsClient.isAuthenticated) return;
+
+    fetchScreenPreview().then((_) {
+      // Client-paced: Only schedule next frame AFTER previous frame has arrived and rendered
+      if (state.isLivePreviewEnabled && _wsClient.isAuthenticated) {
+        _screenPreviewTimer = Timer(const Duration(milliseconds: 500), () {
+          _startAdaptivePreviewLoop();
+        });
       }
+    });
+  }
+
+  Future<void> fetchScreenPreview() async {
+    if (_isFetchingPreview) return; // Prevent concurrent request pileup
+    _isFetchingPreview = true;
+
+    try {
+      final env = MessageEnvelope.getScreenPreview();
+      final res = await _wsClient.sendRequest(env);
+      if (res != null && res.isAck) {
+        final payload = res.payload;
+        final dynamic rawData = payload['data'] ?? payload;
+        if (rawData is Map<String, dynamic>) {
+          final b64 =
+              (rawData['image_base64'] ?? payload['image_base64']) as String?;
+          if (b64 != null && b64.isNotEmpty) {
+            state = state.copyWith(screenPreviewBase64: b64);
+          }
+        } else if (payload['image_base64'] is String &&
+            (payload['image_base64'] as String).isNotEmpty) {
+          state = state.copyWith(
+              screenPreviewBase64: payload['image_base64'] as String);
+        }
+      }
+    } finally {
+      _isFetchingPreview = false;
     }
   }
 
@@ -259,13 +275,11 @@ class DashboardController extends StateNotifier<DashboardState> {
     _wsClient.send(MessageEnvelope.mediaSeekBackward(seconds: seconds));
   }
 
-  // --- Audio Output Device Management ---
-
   Future<void> fetchAudioDevices() async {
     final env = MessageEnvelope.getAudioDevices();
     final response = await _wsClient.sendRequest(env);
     if (response != null && response.isAck) {
-      final rawList = response.payload['data'];
+      final rawList = response.payload['devices'] ?? response.payload['data'];
       if (rawList is List) {
         final devices = rawList
             .map((item) =>
@@ -278,9 +292,23 @@ class DashboardController extends StateNotifier<DashboardState> {
 
   Future<void> setAudioDevice(String deviceId) async {
     await HapticEngine.medium();
-    state = state.copyWith(actionFeedback: 'Switched audio output');
+    // Optimistic device selection
+    final optimisticList = state.audioDevices.map((d) {
+      return AudioOutputDevice(
+        id: d.id,
+        name: d.name,
+        isDefault: d.id == deviceId,
+      );
+    }).toList();
+
+    state = state.copyWith(
+      audioDevices: optimisticList,
+      actionFeedback: 'Switched audio output',
+    );
+
     final env = MessageEnvelope.setAudioDevice(deviceId);
-    _wsClient.send(env);
+    debugPrint('[Mobile Audio] Switching to device: $deviceId');
+    await _wsClient.sendRequest(env);
     await fetchAudioDevices();
   }
 
@@ -363,14 +391,30 @@ class DashboardController extends StateNotifier<DashboardState> {
     _wsClient.send(env);
   }
 
-  Future<bool> wakePc(String macAddress) async {
+  Future<bool> wakePc([String? macAddress]) async {
+    final mac = macAddress ?? await _tokenStorage.getPairedMac();
+    final host = await _tokenStorage.getPairedHost();
+    if (mac == null || mac.isEmpty) {
+      state = state.copyWith(actionFeedback: 'No MAC address saved for PC');
+      return false;
+    }
+
+    if (macAddress != null && macAddress.isNotEmpty) {
+      final port = await _tokenStorage.getPairedPort() ?? 8080;
+      await _tokenStorage.savePairedPC(
+        host: host ?? '',
+        port: port,
+        macAddress: macAddress,
+      );
+    }
+
     await HapticEngine.medium();
     state = state.copyWith(actionFeedback: 'Sending WoL Packet...');
 
-    final success = await WolEngine.sendMagicPacket(macAddress);
+    final success = await WolEngine.sendMagicPacket(mac, targetIp: host);
     if (success) {
       await HapticEngine.success();
-      state = state.copyWith(actionFeedback: 'WoL Packet Sent!');
+      state = state.copyWith(actionFeedback: '⚡ WoL Packet Sent!');
     } else {
       await HapticEngine.error();
       state = state.copyWith(actionFeedback: 'Failed to send WoL packet');
@@ -379,6 +423,8 @@ class DashboardController extends StateNotifier<DashboardState> {
   }
 
   Future<bool> sendWakeOnLan(String macAddress) => wakePc(macAddress);
+
+  Future<String?> getSavedMacAddress() => _tokenStorage.getPairedMac();
 
   void setVolume(int level) {
     final clamped = level.clamp(0, 100);
@@ -407,6 +453,49 @@ class DashboardController extends StateNotifier<DashboardState> {
 
     final env = MessageEnvelope.armAutoLock(enabled: enabled, timeoutSec: 10);
     _wsClient.send(env);
+  }
+
+  // --- Virtual Stream Deck & Process Actions ---
+
+  Future<void> launchApp(String appId) async {
+    await HapticEngine.medium();
+    state = state.copyWith(actionFeedback: 'Launching $appId...');
+    final env = MessageEnvelope.launchApp(appId);
+    _wsClient.send(env);
+  }
+
+  Future<void> sendKeyShortcut(String key, {List<String> modifiers = const []}) async {
+    await HapticEngine.light();
+    final env = MessageEnvelope.keyboardKey(key, modifiers: modifiers);
+    _wsClient.send(env);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchWindowList() async {
+    try {
+      final env = MessageEnvelope.getWindowList();
+      final response = await _wsClient.sendRequest(env, timeout: const Duration(seconds: 3));
+      if (response != null && response.isAck) {
+        final list = response.payload['windows'];
+        if (list is List) {
+          return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('[DashboardController] fetchWindowList error: $e');
+    }
+    return [];
+  }
+
+  Future<bool> focusWindow(int windowId) async {
+    await HapticEngine.selection();
+    try {
+      final env = MessageEnvelope.focusWindow(windowId);
+      final response = await _wsClient.sendRequest(env, timeout: const Duration(seconds: 2));
+      return response != null && response.isAck && response.payload['success'] == true;
+    } catch (e) {
+      debugPrint('[DashboardController] focusWindow error: $e');
+      return false;
+    }
   }
 
   Future<void> disconnect() async {

@@ -64,10 +64,11 @@ class SasVerificationModal extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: AppColors.neonEmerald.withOpacity(0.12),
+                        color: AppColors.neonEmerald.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.security_rounded, color: AppColors.neonEmerald, size: 22),
+                      child: const Icon(Icons.security_rounded,
+                          color: AppColors.neonEmerald, size: 22),
                     ),
                     const SizedBox(width: 10),
                     Column(
@@ -82,8 +83,9 @@ class SasVerificationModal extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${device.name} (${device.ip}:${device.port})',
-                          style: const TextStyle(color: AppColors.zinc400, fontSize: 11),
+                          '$device.name',
+                          style: const TextStyle(
+                              color: AppColors.zinc400, fontSize: 11),
                         ),
                       ],
                     ),
@@ -94,7 +96,8 @@ class SasVerificationModal extends StatelessWidget {
                     Navigator.of(context).pop();
                     onDeclined();
                   },
-                  icon: const Icon(Icons.close_rounded, color: AppColors.zinc400),
+                  icon:
+                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
                 ),
               ],
             ),
@@ -121,10 +124,12 @@ class SasVerificationModal extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.zinc950,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.neonEmerald.withOpacity(0.5), width: 1.5),
+                border: Border.all(
+                    color: AppColors.neonEmerald.withValues(alpha: 0.5),
+                    width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.neonEmerald.withOpacity(0.1),
+                    color: AppColors.neonEmerald.withValues(alpha: 0.1),
                     blurRadius: 16,
                     spreadRadius: 2,
                   ),
@@ -157,13 +162,14 @@ class SasVerificationModal extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.zinc800.withOpacity(0.4),
+                color: AppColors.zinc800.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.zinc800),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.shield_outlined, color: AppColors.zinc400, size: 16),
+                  Icon(Icons.shield_outlined,
+                      color: AppColors.zinc400, size: 16),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -191,7 +197,8 @@ class SasVerificationModal extends StatelessWidget {
                       foregroundColor: AppColors.zinc400,
                       side: const BorderSide(color: AppColors.zinc700),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     child: const Text('No / Decline'),
                   ),
@@ -208,7 +215,8 @@ class SasVerificationModal extends StatelessWidget {
                       backgroundColor: AppColors.neonEmerald,
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     child: const Text(
                       'Yes, It Matches',

@@ -11,6 +11,7 @@ export enum Topic {
   System = 'system',
   Audio = 'audio',
   Media = 'media',
+  Process = 'process',
   Session = 'session',
   Input = 'input',
   Clipboard = 'clipboard',
@@ -24,6 +25,12 @@ export enum Action {
   SpakeInit = 'spake_init',
   SpakeRespond = 'spake_respond',
   SpakeConfirm = 'spake_confirm',
+  Kicked = 'kicked',
+
+  // Process & Window Management
+  LaunchApp = 'launch_app',
+  GetWindowList = 'get_window_list',
+  FocusWindow = 'focus_window',
 
   // System
   PowerLock = 'power_lock',
@@ -54,6 +61,8 @@ export enum Action {
   // Input (Mouse & Keyboard)
   MouseMove = 'mouse_move',
   MouseClick = 'mouse_click',
+  MouseDown = 'mouse_down',
+  MouseUp = 'mouse_up',
   MouseScroll = 'mouse_scroll',
   KeyboardType = 'keyboard_type',
   KeyboardKey = 'keyboard_key',

@@ -63,6 +63,7 @@ export class MdnsAdvertiser {
                   `version=${this.version}`,
                   `tls=true`,
                   `fp=${this.fingerprint}`,
+                  `mac=${this.getLocalMac()}`,
                 ],
               },
               {
@@ -75,7 +76,7 @@ export class MdnsAdvertiser {
         }
       });
 
-      console.log(`[mDNS 📡] Advertising _pcremote._tcp.local on ${localIP}:${this.port}`);
+      console.log(`[mDNS 📡] Advertising _pcremote._tcp.local on ${localIP}:${this.port} (MAC: ${this.getLocalMac()})`);
     } catch (err) {
       console.warn('[mDNS Warning] Failed to start mDNS advertiser:', err);
     }
@@ -88,15 +89,56 @@ export class MdnsAdvertiser {
     }
   }
 
-  public getLocalIP(): string {
+  public getAllLocalIPs(): Array<{ name: string; ip: string; mac: string; isVirtual: boolean }> {
     const interfaces = os.networkInterfaces();
-    for (const name of Object.keys(interfaces)) {
-      for (const iface of interfaces[name] || []) {
+    const results: Array<{ name: string; ip: string; mac: string; isVirtual: boolean }> = [];
+    const virtualRegex = /vethernet|virtual|vmnet|vmware|vbox|virtualbox|wsl|docker|tailscale|zerotier|loopback|pseudo/i;
+
+    for (const [name, addrs] of Object.entries(interfaces)) {
+      for (const iface of addrs || []) {
         if (iface.family === 'IPv4' && !iface.internal) {
-          return iface.address;
+          const ip = iface.address;
+          if (ip.startsWith('169.254.') || ip.startsWith('127.')) continue;
+          const isVirtual = virtualRegex.test(name) || ip.startsWith('172.17.') || ip.startsWith('172.18.');
+          const mac = iface.mac && iface.mac !== '00:00:00:00:00:00' ? iface.mac : '';
+          results.push({ name, ip, mac, isVirtual });
         }
       }
     }
+
+    // Sort so physical / primary LAN interfaces come first:
+    // 1. Non-virtual before virtual
+    // 2. Wi-Fi / Ethernet before other names
+    // 3. 192.168.x.x / 10.x.x.x before 172.x.x.x
+    results.sort((a, b) => {
+      if (a.isVirtual !== b.isVirtual) return a.isVirtual ? 1 : -1;
+      const aPhysical = /wi-?fi|wlan|ethernet|eth/i.test(a.name);
+      const bPhysical = /wi-?fi|wlan|ethernet|eth/i.test(b.name);
+      if (aPhysical !== bPhysical) return aPhysical ? -1 : 1;
+      const aLan = a.ip.startsWith('192.168.') || a.ip.startsWith('10.');
+      const bLan = b.ip.startsWith('192.168.') || b.ip.startsWith('10.');
+      if (aLan !== bLan) return aLan ? -1 : 1;
+      return 0;
+    });
+
+    return results;
+  }
+
+  public getLocalIP(): string {
+    const ips = this.getAllLocalIPs();
+    if (ips.length > 0) {
+      return ips[0].ip;
+    }
     return '127.0.0.1';
+  }
+
+  public getLocalMac(): string {
+    const ips = this.getAllLocalIPs();
+    for (const iface of ips) {
+      if (iface.mac && iface.mac !== '00:00:00:00:00:00') {
+        return iface.mac.toUpperCase();
+      }
+    }
+    return '';
   }
 }

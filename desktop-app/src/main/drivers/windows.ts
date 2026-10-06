@@ -40,10 +40,12 @@ const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(intptr_t hWnd, 
 const GetWindowThreadProcessId = user32.func('uint32_t __stdcall GetWindowThreadProcessId(intptr_t hWnd, _Out_ uint32_t *lpdwProcessId)');
 const AttachThreadInput = user32.func('bool __stdcall AttachThreadInput(uint32_t idAttach, uint32_t idAttachTo, bool fAttach)');
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(intptr_t hWnd)');
+const ShowWindow = user32.func('bool __stdcall ShowWindow(intptr_t hWnd, int nCmdShow)');
 const keybd_event = user32.func('void __stdcall keybd_event(uint8_t bVk, uint8_t bScan, uint32_t dwFlags, uintptr_t dwExtraInfo)');
 const mouse_event = user32.func('void __stdcall mouse_event(uint32_t dwFlags, int32_t dx, int32_t dy, int32_t dwData, uintptr_t dwExtraInfo)');
 const SendNotifyMessageW = user32.func('bool __stdcall SendNotifyMessageW(intptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam)');
 const GetCurrentThreadId = kernel32.func('uint32_t __stdcall GetCurrentThreadId()');
+const SetThreadExecutionState = kernel32.func('uint32_t __stdcall SetThreadExecutionState(uint32_t esFlags)');
 const SetSuspendState = powrprof.func('bool __stdcall SetSuspendState(bool bHibernate, bool bForce, bool bWakeupEventsDisabled)');
 const InitiateSystemShutdownExW = advapi32.func('bool __stdcall InitiateSystemShutdownExW(const uint16_t *lpMachineName, const uint16_t *lpMessage, uint32_t dwTimeout, bool bForceAppsClosed, bool bRebootAfterShutdown, uint32_t dwReason)');
 
@@ -98,6 +100,8 @@ class AudioWorker {
   private proc: ChildProcess | null = null;
   public currentVolume: number = 50;
   public isMuted: boolean = false;
+  public currentDeviceId: string | null = null;
+  public isReady: boolean = false;
   private pollInterval: NodeJS.Timeout | null = null;
 
   constructor() {
@@ -112,44 +116,91 @@ class AudioWorker {
         using System;
         using System.Runtime.InteropServices;
         using System.Globalization;
+        using System.Collections.Generic;
 
-        [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        public interface IAudioEndpointVolume {
-            [PreserveSig] int RegisterControlChangeNotify(System.IntPtr pNotify);
-            [PreserveSig] int UnregisterControlChangeNotify(System.IntPtr pNotify);
-            [PreserveSig] int GetChannelCount(out uint pnChannelCount);
-            [PreserveSig] int SetMasterVolumeLevel(float fLevelDB, System.Guid pguidEventContext);
-            [PreserveSig] int SetMasterVolumeLevelScalar(float fLevel, System.Guid pguidEventContext);
-            [PreserveSig] int GetMasterVolumeLevel(out float pfLevelDB);
-            [PreserveSig] int GetMasterVolumeLevelScalar(out float pfLevel);
-            [PreserveSig] int SetChannelVolumeLevel(uint nChannel, float fLevelDB, System.Guid pguidEventContext);
-            [PreserveSig] int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, System.Guid pguidEventContext);
-            [PreserveSig] int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
-            [PreserveSig] int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
-            [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, System.Guid pguidEventContext);
-            [PreserveSig] int GetMute(out bool pbMute);
-            [PreserveSig] int GetVolumeStepInfo(out uint pnStep, out uint pnStepCount);
-            [PreserveSig] int VolumeStepUp(System.Guid pguidEventContext);
-            [PreserveSig] int VolumeStepDown(System.Guid pguidEventContext);
-            [PreserveSig] int QueryHardwareSupport(out uint pdwHardwareSupportMask);
-            [PreserveSig] int GetVolumeRange(out float pflVolumeMindB, out float pflVolumeMaxdB, out float pflVolumeIncrementdB);
+        [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
+        public class CPolicyConfigClient {}
+
+        [Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IPolicyConfig {
+            [PreserveSig] int GetMixFormat();
+            [PreserveSig] int GetDeviceFormat();
+            [PreserveSig] int ResetDeviceFormat();
+            [PreserveSig] int SetDeviceFormat();
+            [PreserveSig] int GetProcessingPeriod();
+            [PreserveSig] int SetProcessingPeriod();
+            [PreserveSig] int GetShareMode();
+            [PreserveSig] int SetShareMode();
+            [PreserveSig] int GetPropertyValue();
+            [PreserveSig] int SetPropertyValue();
+            [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string wszDeviceId, int role);
+            [PreserveSig] int SetEndpointVisibility();
         }
 
         [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         public interface IMMDevice {
-            [PreserveSig] int Activate(ref System.Guid id, int clsCtx, System.IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
-            [PreserveSig] int OpenPropertyStore(int stgmAccess, out System.IntPtr ppProperties);
+            [PreserveSig] int Activate(ref Guid id, int clsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+            [PreserveSig] int OpenPropertyStore(int stgmAccess, out IPropertyStore ppProperties);
             [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
             [PreserveSig] int GetState(out int pdwState);
         }
 
+        [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IPropertyStore {
+            [PreserveSig] int GetCount(out int cProps);
+            [PreserveSig] int GetAt(int iProp, out PropertyKey pkey);
+            [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant pv);
+            [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant propvar);
+            [PreserveSig] int Commit();
+        }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        public struct PropertyKey {
+            public Guid fmtid;
+            public int pid;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        public struct PropVariant {
+            [FieldOffset(0)] public short vt;
+            [FieldOffset(8)] public IntPtr pwszVal;
+        }
+
+        [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IMMDeviceCollection {
+            [PreserveSig] int GetCount(out int pcDevices);
+            [PreserveSig] int Item(int nDevice, out IMMDevice ppDevice);
+        }
+
         [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         public interface IMMDeviceEnumerator {
-            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int dwStateMask, out System.IntPtr ppDevices);
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int dwStateMask, out IMMDeviceCollection ppDevices);
             [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppDevice);
             [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string pwstrId, out IMMDevice ppDevice);
-            [PreserveSig] int RegisterEndpointNotificationCallback(System.IntPtr pClient);
-            [PreserveSig] int UnregisterEndpointNotificationCallback(System.IntPtr pClient);
+            [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr pClient);
+            [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr pClient);
+        }
+
+        [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IAudioEndpointVolume {
+            [PreserveSig] int RegisterControlChangeNotify(IntPtr pNotify);
+            [PreserveSig] int UnregisterControlChangeNotify(IntPtr pNotify);
+            [PreserveSig] int GetChannelCount(out uint pnChannelCount);
+            [PreserveSig] int SetMasterVolumeLevel(float fLevelDB, Guid pguidEventContext);
+            [PreserveSig] int SetMasterVolumeLevelScalar(float fLevel, Guid pguidEventContext);
+            [PreserveSig] int GetMasterVolumeLevel(out float pfLevelDB);
+            [PreserveSig] int GetMasterVolumeLevelScalar(out float pfLevel);
+            [PreserveSig] int SetChannelVolumeLevel(uint nChannel, float fLevelDB, Guid pguidEventContext);
+            [PreserveSig] int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, Guid pguidEventContext);
+            [PreserveSig] int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
+            [PreserveSig] int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
+            [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);
+            [PreserveSig] int GetMute(out bool pbMute);
+            [PreserveSig] int GetVolumeStepInfo(out uint pnStep, out uint pnStepCount);
+            [PreserveSig] int VolumeStepUp(Guid pguidEventContext);
+            [PreserveSig] int VolumeStepDown(Guid pguidEventContext);
+            [PreserveSig] int QueryHardwareSupport(out uint pdwHardwareSupportMask);
+            [PreserveSig] int GetVolumeRange(out float pflVolumeMindB, out float pflVolumeMaxdB, out float pflVolumeIncrementdB);
         }
 
         [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
@@ -168,11 +219,62 @@ class AudioWorker {
                     if (dev == null) return null;
                     var IID = typeof(IAudioEndpointVolume).GUID;
                     object o;
-                    hr = dev.Activate(ref IID, 23, System.IntPtr.Zero, out o);
+                    hr = dev.Activate(ref IID, 23, IntPtr.Zero, out o);
                     if (hr != 0 || o == null) return null;
                     _epv = (IAudioEndpointVolume)o;
                 } catch {}
                 return _epv;
+            }
+
+            public static bool SetDefaultAudioEndpoint(string deviceId) {
+                try {
+                    var policy = (IPolicyConfig)(new CPolicyConfigClient());
+                    policy.SetDefaultEndpoint(deviceId, 0); // eConsole
+                    policy.SetDefaultEndpoint(deviceId, 1); // eMultimedia
+                    policy.SetDefaultEndpoint(deviceId, 2); // eCommunications
+                    _epv = null; // Invalidate cached volume so controls switch to new device!
+                    return true;
+                } catch {
+                    return false;
+                }
+            }
+
+            public static string GetDevicesList() {
+                try {
+                    var enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
+                    IMMDeviceCollection col;
+                    enumerator.EnumAudioEndpoints(0, 1, out col);
+                    int count = 0;
+                    col.GetCount(out count);
+
+                    IMMDevice defDev;
+                    enumerator.GetDefaultAudioEndpoint(0, 0, out defDev);
+                    string defId = "";
+                    if (defDev != null) defDev.GetId(out defId);
+
+                    var key = new PropertyKey {
+                        fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"),
+                        pid = 14
+                    };
+
+                    var items = new List<string>();
+                    for (int i = 0; i < count; i++) {
+                        IMMDevice dev;
+                        col.Item(i, out dev);
+                        string id;
+                        dev.GetId(out id);
+                        IPropertyStore store;
+                        dev.OpenPropertyStore(0, out store);
+                        PropVariant pv;
+                        store.GetValue(ref key, out pv);
+                        string name = Marshal.PtrToStringUni(pv.pwszVal) ?? ("Audio Device " + (i + 1));
+                        bool isDef = (id == defId);
+                        items.Add(id + "~" + name + "~" + (isDef ? "1" : "0"));
+                    }
+                    return string.Join(";;", items);
+                } catch (Exception ex) {
+                    return "ERROR:" + ex.Message;
+                }
             }
 
             public static string GetState() {
@@ -195,8 +297,8 @@ class AudioWorker {
                     float lvl = float.Parse(levelStr, CultureInfo.InvariantCulture);
                     var epv = GetEpv();
                     if (epv != null) {
-                        epv.SetMasterVolumeLevelScalar(lvl, System.Guid.Empty);
-                        epv.SetMute(false, System.Guid.Empty);
+                        epv.SetMasterVolumeLevelScalar(lvl, Guid.Empty);
+                        epv.SetMute(false, Guid.Empty);
                     }
                 } catch {}
             }
@@ -205,12 +307,40 @@ class AudioWorker {
                 try {
                     var epv = GetEpv();
                     if (epv != null) {
-                        epv.SetMute(mute, System.Guid.Empty);
+                        epv.SetMute(mute, Guid.Empty);
                     }
                 } catch {}
             }
         }
 '@;
+
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name.StartsWith('IAsyncOperation') })[0]
+        function Await-WinRt($op, $type) {
+            $task = $asTaskGeneric.MakeGenericMethod($type).Invoke($null, @($op))
+            return $task.GetAwaiter().GetResult()
+        }
+        [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media, ContentType = WindowsRuntime] | Out-Null
+
+        function Get-SmtcMedia() {
+            try {
+                $op = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()
+                $mgr = Await-WinRt $op ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+                $session = $mgr.GetCurrentSession()
+                if ($session) {
+                    $props = Await-WinRt ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                    $playback = $session.GetPlaybackInfo()
+                    $status = if ($playback) { $playback.PlaybackStatus.ToString() } else { "Playing" }
+                    $title = if ($props -and $props.Title) { $props.Title } else { "" }
+                    $artist = if ($props -and $props.Artist) { $props.Artist } else { "" }
+                    $album = if ($props -and $props.AlbumTitle) { $props.AlbumTitle } else { "" }
+                    $app = if ($session.SourceAppUserModelId) { $session.SourceAppUserModelId } else { "System" }
+                    return "MEDIA:" + $title + "~" + $artist + "~" + $album + "~" + $app + "~" + $status
+                }
+            } catch {}
+            return "MEDIA_NONE"
+        }
+
         [Console]::WriteLine("AUDIO_READY");
         while ($line = [Console]::ReadLine()) {
             if ($line.StartsWith("V:")) {
@@ -221,6 +351,16 @@ class AudioWorker {
                 [Console]::WriteLine("STATE:" + [PerfectAudio]::GetState())
             } elseif ($line -eq "G:") {
                 [Console]::WriteLine("STATE:" + [PerfectAudio]::GetState())
+            } elseif ($line -eq "L:") {
+                [Console]::WriteLine("DEVICES:" + [PerfectAudio]::GetDevicesList())
+            } elseif ($line -eq "S:") {
+                [Console]::WriteLine((Get-SmtcMedia))
+            } elseif ($line.StartsWith("D:")) {
+                $ok = [PerfectAudio]::SetDefaultAudioEndpoint($line.Substring(2))
+                $resStr = if ($ok) { "1" } else { "0" }
+                [Console]::WriteLine("SWITCHED:" + $resStr)
+                [Console]::WriteLine("STATE:" + [PerfectAudio]::GetState())
+                [Console]::WriteLine("DEVICES:" + [PerfectAudio]::GetDevicesList())
             }
         }
       `;
@@ -228,6 +368,10 @@ class AudioWorker {
       this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '-'], {
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      this.proc.stderr?.on('data', (errChunk) => {
+        console.error('[AudioWorker PS Error]:', errChunk.toString().trim());
       });
 
       this.proc.stdout?.on('data', (chunk) => {
@@ -245,33 +389,99 @@ class AudioWorker {
                 this.isMuted = mute;
               }
             }
+          } else if (trimmed.startsWith('MEDIA:')) {
+            const raw = trimmed.substring(6);
+            const parts = raw.split('~');
+            if (parts.length >= 4 && parts[0].trim().length > 0) {
+              this.cachedSmtcMedia = {
+                title: parts[0] || '',
+                artist: parts[1] || '',
+                album: parts[2] || '',
+                source_app: parts[3] || 'Media Player',
+                playback_status: parts[4] || 'Playing',
+                position: 0,
+                duration: 0,
+              };
+            }
+          } else if (trimmed === 'MEDIA_NONE') {
+            this.cachedSmtcMedia = null;
+          } else if (trimmed.startsWith('DEVICES:')) {
+            const raw = trimmed.substring(8);
+            if (!raw.startsWith('ERROR:') && raw.length > 0) {
+              this.cachedDevices = raw.split(';;').map((item: string) => {
+                const parts = item.split('~');
+                return {
+                  id: parts[0] || 'default',
+                  name: parts[1] || 'Audio Device',
+                  is_default: parts[2] === '1',
+                };
+              });
+            }
           } else if (trimmed === 'AUDIO_READY') {
+            this.isReady = true;
             this.proc?.stdin?.write('G:\n');
+            this.proc?.stdin?.write('L:\n');
+            this.proc?.stdin?.write('S:\n');
+
+            if (!this.pollInterval) {
+              this.pollInterval = setInterval(() => {
+                if (this.isReady && this.proc?.stdin?.writable) {
+                  this.proc.stdin.write('G:\n');
+                  this.proc.stdin.write('S:\n');
+                }
+              }, 1000);
+            }
           }
         }
       });
 
       this.proc.stdin?.write(psScript + '\n');
-
-      // Periodic query every 1 second to detect PC keyboard/taskbar volume changes
-      this.pollInterval = setInterval(() => {
-        this.proc?.stdin?.write('G:\n');
-      }, 1000);
     } catch (err) {
       console.error('[AudioWorker] Init error:', err);
     }
   }
 
+  public cachedDevices: AudioDevice[] = [];
+  public cachedSmtcMedia: MediaInfo | null = null;
+
   public setVolume(level: number) {
     this.currentVolume = level;
     this.isMuted = false;
     const fraction = (level / 100).toFixed(4);
-    this.proc?.stdin?.write(`V:${fraction}\n`);
+    if (this.isReady && this.proc?.stdin?.writable) {
+      this.proc.stdin.write(`V:${fraction}\n`);
+    }
   }
 
   public setMute(mute: boolean) {
     this.isMuted = mute;
-    this.proc?.stdin?.write(`M:${mute ? '1' : '0'}\n`);
+    if (this.isReady && this.proc?.stdin?.writable) {
+      this.proc.stdin.write(`M:${mute ? '1' : '0'}\n`);
+    }
+  }
+
+  public setAudioDevice(deviceId: string) {
+    this.currentDeviceId = deviceId;
+    console.log(`[AudioWorker] Setting default audio device to: ${deviceId}`);
+    if (this.isReady && this.proc?.stdin?.writable) {
+      this.proc.stdin.write(`D:${deviceId}\n`);
+    }
+  }
+
+  public refreshDevices() {
+    if (this.isReady && this.proc?.stdin?.writable) {
+      this.proc.stdin.write('L:\n');
+    }
+  }
+
+  public refreshSmtcMedia() {
+    if (this.isReady && this.proc?.stdin?.writable) {
+      this.proc.stdin.write('S:\n');
+    }
+  }
+
+  public getSmtcMedia(): MediaInfo | null {
+    return this.cachedSmtcMedia;
   }
 
   public getState(): { volume: number; isMuted: boolean } {
@@ -283,10 +493,10 @@ export class WindowsDriver {
   private audioWorker: AudioWorker = new AudioWorker();
 
   constructor() {
-    this.refreshVolume().catch(() => {});
+    this.refreshVolume().catch(() => { });
   }
 
-  // --- Workstation Power Controls ---
+
 
   public lockWorkStation(): boolean {
     try {
@@ -299,7 +509,37 @@ export class WindowsDriver {
 
   public sleep(): boolean {
     try {
-      return SetSuspendState(false, true, false);
+      console.log('[WindowsDriver 🌙] Initiating workstation sleep...');
+
+      // 1. Reset any continuous execution state requests (clears sleep prevention holds)
+      try {
+        SetThreadExecutionState(0x80000000); // ES_CONTINUOUS
+      } catch (_) {}
+
+      // 2. Lock workstation for privacy and security
+      try {
+        LockWorkStation();
+      } catch (_) {}
+
+      // 3. For Modern Standby (S0 Low Power Idle) systems:
+      // Turn off displays to immediately transition hardware to S0 idle state
+      try {
+        const HWND_BROADCAST = 0xffff;
+        const WM_SYSCOMMAND = 0x0112;
+        const SC_MONITORPOWER = 0xf170;
+        SendNotifyMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2);
+      } catch (err) {
+        console.warn('[WindowsDriver] SendNotifyMessageW monitor off failed:', err);
+      }
+
+      // 4. Also trigger SetSuspendState for traditional ACPI S3/S4 hardware
+      try {
+        SetSuspendState(false, true, false);
+      } catch (err) {
+        console.warn('[WindowsDriver] SetSuspendState failed or S3 unsupported:', err);
+      }
+
+      return true;
     } catch (err) {
       console.error('[WindowsDriver] Sleep error:', err);
       return false;
@@ -325,7 +565,6 @@ export class WindowsDriver {
     }
   }
 
-  // --- Active Foreground Window Discovery ---
 
   public getActiveWindow(): string {
     try {
@@ -490,6 +729,28 @@ export class WindowsDriver {
     }
   }
 
+  public mouseDown(button: 'left' | 'right' | 'middle' = 'left'): void {
+    try {
+      let downFlag = MOUSEEVENTF_LEFTDOWN;
+      if (button === 'right') downFlag = MOUSEEVENTF_RIGHTDOWN;
+      else if (button === 'middle') downFlag = MOUSEEVENTF_MIDDLEDOWN;
+      mouse_event(downFlag, 0, 0, 0, 0);
+    } catch (err) {
+      console.error('[WindowsDriver] mouseDown error:', err);
+    }
+  }
+
+  public mouseUp(button: 'left' | 'right' | 'middle' = 'left'): void {
+    try {
+      let upFlag = MOUSEEVENTF_LEFTUP;
+      if (button === 'right') upFlag = MOUSEEVENTF_RIGHTUP;
+      else if (button === 'middle') upFlag = MOUSEEVENTF_MIDDLEUP;
+      mouse_event(upFlag, 0, 0, 0, 0);
+    } catch (err) {
+      console.error('[WindowsDriver] mouseUp error:', err);
+    }
+  }
+
   public mouseScroll(dy: number): void {
     try {
       // Standard Windows WHEEL_DELTA is 120
@@ -572,24 +833,20 @@ export class WindowsDriver {
   }
 
   public async getAudioDevices(): Promise<AudioDevice[]> {
-    try {
-      const { stdout } = await execAsync('powershell -NoProfile -Command "Get-CimInstance Win32_SoundDevice | Select-Object -Property DeviceID, Name | ConvertTo-Json"');
-      const data = JSON.parse(stdout || '[]');
-      const list = Array.isArray(data) ? data : [data];
-
-      return list
-        .filter((d: any) => d && d.Name)
-        .map((d: any, idx: number) => ({
-          id: d.DeviceID || `audio-${idx}`,
-          name: d.Name,
-          is_default: idx === 0,
-        }));
-    } catch (err) {
-      return [{ id: 'default', name: 'Default Audio Device', is_default: true }];
+    this.audioWorker.refreshDevices();
+    if (this.audioWorker.cachedDevices.length > 0) {
+      return this.audioWorker.cachedDevices;
     }
+    // Brief wait if worker is initializing on first launch
+    await new Promise((r) => setTimeout(r, 200));
+    return this.audioWorker.cachedDevices.length > 0
+      ? this.audioWorker.cachedDevices
+      : [{ id: 'default', name: 'Default Audio Device', is_default: true }];
   }
 
   public async setAudioDevice(deviceId: string): Promise<boolean> {
+    console.log(`[WindowsDriver] Setting default audio device to: ${deviceId}`);
+    this.audioWorker.setAudioDevice(deviceId);
     return true;
   }
 
@@ -602,6 +859,13 @@ export class WindowsDriver {
   }
 
   public getActiveMediaInfo(): MediaInfo | null {
+    // 1. Prioritize WinRT SMTC (true background media tracking across Spotify, Apple Music, Chrome, Firefox, VLC)
+    const smtc = this.audioWorker.getSmtcMedia();
+    if (smtc && smtc.title.trim().length > 0) {
+      return smtc;
+    }
+
+    // 2. Fallback to active window title sniffing only when SMTC has no active session
     const activeApp = this.getActiveWindow();
     if (!activeApp) return null;
 
@@ -634,6 +898,11 @@ export class WindowsDriver {
   // --- Live Media Extraction via Active Window Hook ---
 
   public async getNowPlaying(): Promise<MediaInfo> {
+    const smtc = this.audioWorker.getSmtcMedia();
+    if (smtc && smtc.title.trim().length > 0) {
+      return smtc;
+    }
+
     const activeApp = this.getActiveWindow();
     let sourceApp = 'System';
     let title = activeApp;
@@ -659,8 +928,16 @@ export class WindowsDriver {
   }
 
   // --- Screen Capture Preview via Electron DesktopCapturer ---
+  private lastCaptureTime = 0;
+  private cachedPreview: { base64Image: string; width: number; height: number } = { base64Image: '', width: 480, height: 270 };
 
   public async captureScreenPreview(): Promise<{ base64Image: string; width: number; height: number }> {
+    const now = Date.now();
+    // Cache for 350ms to prevent duplicate concurrent capture calls from choking the GPU/CPU
+    if (now - this.lastCaptureTime < 350 && this.cachedPreview.base64Image) {
+      return this.cachedPreview;
+    }
+
     try {
       const sources = await desktopCapturer.getSources({
         types: ['screen'],
@@ -669,17 +946,84 @@ export class WindowsDriver {
 
       if (sources.length > 0) {
         const thumbnail = sources[0].thumbnail;
-        const base64 = thumbnail.toJPEG(70).toString('base64');
-        return {
+        // High compression JPEG (60% quality) is lightweight (~20-30KB) and fast
+        const base64 = thumbnail.toJPEG(60).toString('base64');
+        this.lastCaptureTime = now;
+        this.cachedPreview = {
           base64Image: base64,
           width: 480,
           height: 270,
         };
+        return this.cachedPreview;
       }
     } catch (err) {
       console.error('[WindowsDriver] Screen capture error:', err);
     }
 
-    return { base64Image: '', width: 480, height: 270 };
+    return this.cachedPreview;
+  }
+
+  // --- Process & Application Launching ---
+
+  public launchApp(appId: string): boolean {
+    const ALLOWED_APPS: Record<string, string> = {
+      chrome: 'start chrome',
+      spotify: 'start spotify:',
+      steam: 'start steam:',
+      terminal: 'start wt.exe',
+      taskmgr: 'start taskmgr.exe',
+      vscode: 'start code',
+      calc: 'start calc.exe',
+      explorer: 'start explorer.exe',
+      notepad: 'start notepad.exe',
+    };
+
+    const target = ALLOWED_APPS[appId.toLowerCase()];
+    if (target) {
+      exec(target, { shell: 'cmd.exe' });
+      console.log(`[WindowsDriver] 🚀 Launched application: ${appId}`);
+      return true;
+    }
+    console.warn(`[WindowsDriver] App ID not allowlisted: ${appId}`);
+    return false;
+  }
+
+  // --- Task Switcher & Window Management ---
+
+  public async getWindowList(): Promise<Array<{ id: number; title: string; process: string }>> {
+    try {
+      const cmd = `Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowHandle -ne 0 } | Select-Object -Property @{N='id';E={$_.MainWindowHandle.ToInt64()}}, @{N='title';E={$_.MainWindowTitle}}, @{N='process';E={$_.ProcessName}} | ConvertTo-Json -Compress`;
+      const { stdout } = await execAsync(`powershell.exe -NoProfile -NonInteractive -Command "${cmd}"`);
+      if (!stdout || !stdout.trim()) return [];
+      const parsed = JSON.parse(stdout.trim());
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      return list
+        .map((item: any) => ({
+          id: Number(item.id),
+          title: String(item.title || ''),
+          process: String(item.process || ''),
+        }))
+        .filter((w: any) => w.title.trim().length > 0);
+    } catch (err) {
+      console.error('[WindowsDriver] getWindowList error:', err);
+      return [];
+    }
+  }
+
+  public focusWindow(hWnd: number): boolean {
+    try {
+      if (!hWnd) return false;
+      ShowWindow(hWnd, 9); // SW_RESTORE = 9
+      const targetThread = GetWindowThreadProcessId(hWnd, null);
+      const currentThread = GetCurrentThreadId();
+      AttachThreadInput(currentThread, targetThread, true);
+      const res = SetForegroundWindow(hWnd);
+      AttachThreadInput(currentThread, targetThread, false);
+      console.log(`[WindowsDriver] 🔲 Focused window handle: ${hWnd} (success=${res})`);
+      return Boolean(res);
+    } catch (e) {
+      console.error('[WindowsDriver] focusWindow error:', e);
+      return false;
+    }
   }
 }

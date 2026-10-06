@@ -1,6 +1,5 @@
-import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/core/network/protocol_envelope.dart';
+import 'package:pc_controller_mobile/core/network/protocol_envelope.dart';
 
 void main() {
   group('MessageEnvelope Protocol Tests', () {
@@ -93,6 +92,56 @@ void main() {
       final updated = env.copyWith(seq: 43);
       expect(updated.seq, equals(43));
       expect(updated.id, equals(env.id));
+    });
+
+    test('Input mouseDown, mouseUp, and keyboardKey envelopes', () {
+      final down = MessageEnvelope.mouseDown('left');
+      expect(down.action, equals(Action.mouseDown));
+      expect(down.payload['button'], equals('left'));
+
+      final up = MessageEnvelope.mouseUp('left');
+      expect(up.action, equals(Action.mouseUp));
+      expect(up.payload['button'], equals('left'));
+
+      final key = MessageEnvelope.keyboardKey('s', modifiers: ['win', 'shift']);
+      expect(key.action, equals(Action.keyboardKey));
+      expect(key.payload['key'], equals('s'));
+      expect(key.payload['modifiers'], equals(['win', 'shift']));
+    });
+
+    test('Process launchApp, getWindowList, and focusWindow envelopes', () {
+      final launch = MessageEnvelope.launchApp('terminal');
+      expect(launch.topic, equals(Topic.process));
+      expect(launch.action, equals(Action.launchApp));
+      expect(launch.payload['app_id'], equals('terminal'));
+
+      final list = MessageEnvelope.getWindowList();
+      expect(list.topic, equals(Topic.process));
+      expect(list.action, equals(Action.getWindowList));
+
+      final focus = MessageEnvelope.focusWindow(123456);
+      expect(focus.topic, equals(Topic.process));
+      expect(focus.action, equals(Action.focusWindow));
+      expect(focus.payload['id'], equals(123456));
+    });
+
+    test('Kicked action and error envelope detection', () {
+      final kickEnv = MessageEnvelope(
+        type: MessageType.error,
+        topic: Topic.auth,
+        action: Action.kicked,
+        payload: {
+          'code': ErrorCodes.kicked,
+          'message': 'You have been disconnected from PC.',
+        },
+      );
+      expect(kickEnv.isKicked, isTrue);
+      expect(kickEnv.isError, isTrue);
+      expect(kickEnv.action, equals('kicked'));
+      expect(kickEnv.payload['code'], equals('ERR_KICKED'));
+
+      final nonKickEnv = MessageEnvelope.heartbeat();
+      expect(nonKickEnv.isKicked, isFalse);
     });
   });
 }

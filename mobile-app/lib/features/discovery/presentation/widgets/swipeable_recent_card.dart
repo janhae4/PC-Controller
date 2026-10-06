@@ -28,7 +28,8 @@ class SwipeableRecentCard extends StatefulWidget {
   State<SwipeableRecentCard> createState() => _SwipeableRecentCardState();
 }
 
-class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTickerProviderStateMixin {
+class _SwipeableRecentCardState extends State<SwipeableRecentCard>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<Offset> _offsetAnimation;
   bool _isOpen = false;
@@ -69,9 +70,10 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          color: AppColors.neonEmerald.withOpacity(0.12),
+          color: AppColors.neonEmerald.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppColors.neonEmerald.withOpacity(0.4)),
+          border:
+              Border.all(color: AppColors.neonEmerald.withValues(alpha: 0.4)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -176,7 +178,8 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
                     SizedBox(height: 2),
                     Text(
                       'Forget',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -217,13 +220,16 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: widget.isOnline == true
-                      ? AppColors.neonEmerald.withOpacity(0.4)
-                      : AppColors.neonCyan.withOpacity(0.35),
+                      ? AppColors.neonEmerald.withValues(alpha: 0.4)
+                      : AppColors.neonCyan.withValues(alpha: 0.35),
                   width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (widget.isOnline == true ? AppColors.neonEmerald : AppColors.neonCyan).withOpacity(0.06),
+                    color: (widget.isOnline == true
+                            ? AppColors.neonEmerald
+                            : AppColors.neonCyan)
+                        .withValues(alpha: 0.06),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -236,18 +242,20 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: widget.isOnline == true
-                          ? AppColors.neonEmerald.withOpacity(0.12)
-                          : AppColors.neonCyan.withOpacity(0.12),
+                          ? AppColors.neonEmerald.withValues(alpha: 0.12)
+                          : AppColors.neonCyan.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: widget.isOnline == true
-                            ? AppColors.neonEmerald.withOpacity(0.3)
-                            : AppColors.neonCyan.withOpacity(0.3),
+                            ? AppColors.neonEmerald.withValues(alpha: 0.3)
+                            : AppColors.neonCyan.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Icon(
                       Icons.desktop_windows_rounded,
-                      color: widget.isOnline == true ? AppColors.neonEmerald : AppColors.neonCyan,
+                      color: widget.isOnline == true
+                          ? AppColors.neonEmerald
+                          : AppColors.neonCyan,
                       size: 24,
                     ),
                   ),
@@ -275,7 +283,8 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
                         ),
                         const SizedBox(height: 3),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
                             color: AppColors.darkSlot,
                             borderRadius: BorderRadius.circular(4),
@@ -289,6 +298,9 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
                               fontFamily: 'monospace',
                               fontWeight: FontWeight.w600,
                             ),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -306,18 +318,25 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard> with SingleTi
                             }
                           },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.isOnline == true ? AppColors.neonEmerald : AppColors.neonCyan,
+                      backgroundColor: widget.isOnline == true
+                          ? AppColors.neonEmerald
+                          : AppColors.neonCyan,
                       foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
                     ),
                     child: widget.isConnecting
                         ? const SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.black),
                           )
-                        : const Text('Connect', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        : const Text('Connect',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                 ],
               ),

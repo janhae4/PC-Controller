@@ -40,7 +40,7 @@ class BiometricAuthService {
           useErrorDialogs: true,
         ),
       );
-    } on PlatformException catch (e) {
+    } on PlatformException catch (_) {
       return false;
     } catch (_) {
       return false;

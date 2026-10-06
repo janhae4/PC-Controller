@@ -47,10 +47,16 @@ class NetworkTriggerService {
   }
 
   void _triggerEmergencyLock() {
-    if (_wsClient.isAuthenticated) {
-      // Fire immediate emergency lock envelope over WebSocket
-      final lockEnv = MessageEnvelope.powerLock();
-      _wsClient.send(lockEnv);
+    // If phone has already disconnected from Wi-Fi, the route to PC LAN IP is broken.
+    // The desktop WatchdogService (Dead Man's Switch) actively monitors heartbeats
+    // and physically auto-locks the workstation when heartbeats cease.
+    try {
+      if (_wsClient.isAuthenticated) {
+        final lockEnv = MessageEnvelope.powerLock();
+        _wsClient.send(lockEnv);
+      }
+    } catch (_) {
+      // Route broken: Handled by desktop WatchdogService
     }
   }
 

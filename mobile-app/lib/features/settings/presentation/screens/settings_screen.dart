@@ -79,12 +79,12 @@ class SettingsScreen extends ConsumerWidget {
                         horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.neonCyan.withOpacity(0.12)
+                          ? AppColors.neonCyan.withValues(alpha: 0.12)
                           : AppColors.zinc950,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isSelected
-                            ? AppColors.neonCyan.withOpacity(0.4)
+                            ? AppColors.neonCyan.withValues(alpha: 0.4)
                             : AppColors.zinc800,
                       ),
                     ),
@@ -135,6 +135,106 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  void _showDeviceNameDialog(
+    BuildContext context,
+    String currentName,
+    SettingsController controller,
+  ) {
+    HapticEngine.selection();
+    final textController = TextEditingController(text: currentName);
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.zinc900,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.zinc800, width: 1.5),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Device Name',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: AppColors.zinc400, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'This name will identify this phone on your PC when pairing and connecting.',
+                style: TextStyle(color: AppColors.zinc400, fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: textController,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white, fontSize: 14),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: AppColors.zinc950,
+                  hintText: 'e.g. My Phone or Samsung S24',
+                  hintStyle: const TextStyle(color: AppColors.zinc600),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.zinc800),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.neonCyan),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Cancel', style: TextStyle(color: AppColors.zinc400)),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.neonCyan,
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      final val = textController.text.trim();
+                      if (val.isNotEmpty) {
+                        controller.setDeviceName(val);
+                      }
+                      Navigator.of(ctx).pop();
+                    },
+                    child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String _getHapticLabel(String intensity) {
     switch (intensity) {
       case 'off':
@@ -172,6 +272,14 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 6),
           _SettingsCard(
             children: [
+              _SettingsSelectionRow(
+                icon: Icons.phone_android_rounded,
+                iconColor: AppColors.neonCyan,
+                title: 'Device Name',
+                currentValue: state.deviceName,
+                onTap: () => _showDeviceNameDialog(context, state.deviceName, controller),
+              ),
+              const _SettingsDivider(),
               _SettingsSwitchRow(
                 icon: Icons.sync_rounded,
                 iconColor: AppColors.neonBlue,
@@ -385,16 +493,17 @@ class SettingsScreen extends ConsumerWidget {
           // 5. System Info
           const _SettingsSectionHeader(title: 'SYSTEM & DIAGNOSTICS'),
           const SizedBox(height: 6),
-          _SettingsCard(
+          const _SettingsCard(
             children: [
               _SettingsInfoRow(
                   title: 'App Version',
-                  value: 'v${AppConfig.appVersion} (Build ${AppConfig.buildNumber})'),
-              const _SettingsDivider(),
-              const _SettingsInfoRow(
+                  value:
+                      'v${AppConfig.appVersion} (Build ${AppConfig.buildNumber})'),
+              _SettingsDivider(),
+              _SettingsInfoRow(
                   title: 'Transport', value: 'WebSocket LAN (:8080)'),
-              const _SettingsDivider(),
-              const _SettingsInfoRow(
+              _SettingsDivider(),
+              _SettingsInfoRow(
                   title: 'Auth Protocol', value: 'In-Band PIN (SHA-256)'),
             ],
           ),
@@ -467,7 +576,7 @@ class _SettingsSelectionRow extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.12),
+                color: iconColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Icon(icon, color: iconColor, size: 18),
@@ -526,7 +635,7 @@ class _SettingsSwitchRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.12),
+              color: iconColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(icon, color: iconColor, size: 18),
@@ -546,8 +655,8 @@ class _SettingsSwitchRow extends StatelessWidget {
             scale: 0.85,
             child: Switch(
               value: value,
-              activeColor: AppColors.neonCyan,
-              activeTrackColor: AppColors.neonCyan.withOpacity(0.4),
+              activeThumbColor: AppColors.neonCyan,
+              activeTrackColor: AppColors.neonCyan.withValues(alpha: 0.4),
               onChanged: onChanged,
             ),
           ),
@@ -583,7 +692,7 @@ class _SettingsActionRow extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.12),
+                color: iconColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Icon(icon, color: iconColor, size: 18),
@@ -600,7 +709,7 @@ class _SettingsActionRow extends StatelessWidget {
               ),
             ),
             Icon(Icons.chevron_right_rounded,
-                color: iconColor.withOpacity(0.5), size: 18),
+                color: iconColor.withValues(alpha: 0.5), size: 18),
           ],
         ),
       ),

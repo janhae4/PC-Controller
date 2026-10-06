@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/security/token_storage.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
 class SettingsState {
@@ -10,6 +11,7 @@ class SettingsState {
   final bool biometricLock;
   final int streamFps;
   final String accentTheme;
+  final String deviceName;
 
   const SettingsState({
     this.autoReconnect = true,
@@ -19,6 +21,7 @@ class SettingsState {
     this.biometricLock = false,
     this.streamFps = 2,
     this.accentTheme = 'cyan',
+    this.deviceName = 'My Phone',
   });
 
   SettingsState copyWith({
@@ -29,6 +32,7 @@ class SettingsState {
     bool? biometricLock,
     int? streamFps,
     String? accentTheme,
+    String? deviceName,
   }) {
     return SettingsState(
       autoReconnect: autoReconnect ?? this.autoReconnect,
@@ -38,11 +42,14 @@ class SettingsState {
       biometricLock: biometricLock ?? this.biometricLock,
       streamFps: streamFps ?? this.streamFps,
       accentTheme: accentTheme ?? this.accentTheme,
+      deviceName: deviceName ?? this.deviceName,
     );
   }
 }
 
 class SettingsController extends StateNotifier<SettingsState> {
+  final TokenStorage _tokenStorage = TokenStorage();
+
   SettingsController() : super(const SettingsState()) {
     _loadSettings();
   }
@@ -58,6 +65,7 @@ class SettingsController extends StateNotifier<SettingsState> {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final savedDeviceName = await _tokenStorage.getCustomDeviceName();
       state = SettingsState(
         autoReconnect: prefs.getBool(_keyAutoReconnect) ?? true,
         keepScreenAwake: prefs.getBool(_keyKeepAwake) ?? false,
@@ -66,6 +74,7 @@ class SettingsController extends StateNotifier<SettingsState> {
         biometricLock: prefs.getBool(_keyBiometric) ?? false,
         streamFps: prefs.getInt(_keyStreamFps) ?? 2,
         accentTheme: prefs.getString(_keyAccentTheme) ?? 'cyan',
+        deviceName: savedDeviceName ?? 'My Phone',
       );
     } catch (_) {}
   }
@@ -117,6 +126,14 @@ class SettingsController extends StateNotifier<SettingsState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAccentTheme, theme);
     HapticEngine.selection();
+  }
+
+  Future<void> setDeviceName(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    state = state.copyWith(deviceName: trimmed);
+    await _tokenStorage.setCustomDeviceName(trimmed);
+    HapticEngine.success();
   }
 }
 

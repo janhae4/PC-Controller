@@ -25,11 +25,18 @@ class TrackpadModal extends ConsumerStatefulWidget {
 
 class _TrackpadModalState extends ConsumerState<TrackpadModal> {
   int _pointerCount = 0;
-  Offset _lastTwoFingerPos = Offset.zero;
+  final Set<int> _activePointers = {};
+  Offset _touchStartPos = Offset.zero;
+  int _touchStartTime = 0;
+  int _lastTapTime = 0;
+  bool _hasMoved = false;
+  bool _isDragging = false;
+  double _threeFingerStartY = 0;
+  double _threeFingerStartX = 0;
+  bool _threeFingerTriggered = false;
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(trackpadControllerProvider);
     final controller = ref.read(trackpadControllerProvider.notifier);
     final size = MediaQuery.of(context).size;
 
@@ -50,10 +57,11 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.mouse_rounded, color: AppColors.neonBlue, size: 20),
+                    Icon(Icons.mouse_rounded,
+                        color: AppColors.neonBlue, size: 20),
                     SizedBox(width: 8),
                     Text(
-                      'Virtual Trackpad',
+                      'Trackpad',
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 16,
@@ -66,34 +74,28 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
                   children: [
                     // Remote Keyboard Launcher
                     IconButton(
-                      icon: const Icon(Icons.keyboard_rounded, color: AppColors.neonCyan),
+                      icon: const Icon(Icons.keyboard_rounded,
+                          color: AppColors.neonCyan),
                       tooltip: 'Remote Keyboard',
-                      style: IconButton.styleFrom(backgroundColor: AppColors.zinc900),
-                      onPressed: () async {
+                      style: IconButton.styleFrom(
+                          backgroundColor: AppColors.zinc900),
+                      onPressed: () {
                         HapticEngine.light();
-                        final bioAuth = ref.read(biometricAuthServiceProvider);
-                        final authenticated = await bioAuth.authenticateRemoteKeyboard();
-                        if (authenticated && context.mounted) {
-                          RemoteKeyboardModal.show(context);
-                        } else if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Biometric verification required to open Remote Keyboard.'),
-                              backgroundColor: AppColors.neonCrimson,
-                            ),
-                          );
-                        }
+                        RemoteKeyboardModal.show(context);
                       },
                     ),
                     const SizedBox(width: 6),
 
                     // Quick Clipboard Paste
                     IconButton(
-                      icon: const Icon(Icons.content_paste_go_rounded, color: AppColors.neonEmerald),
+                      icon: const Icon(Icons.content_paste_go_rounded,
+                          color: AppColors.neonEmerald),
                       tooltip: 'Paste Phone Clipboard to PC',
-                      style: IconButton.styleFrom(backgroundColor: AppColors.zinc900),
+                      style: IconButton.styleFrom(
+                          backgroundColor: AppColors.zinc900),
                       onPressed: () async {
-                        final success = await controller.pastePhoneClipboardToPc();
+                        final success =
+                            await controller.pastePhoneClipboardToPc();
                         if (success && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -107,10 +109,35 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
                     ),
                     const SizedBox(width: 6),
 
+                    // Quick Clipboard Copy from PC
+                    IconButton(
+                      icon: const Icon(Icons.copy_all_rounded,
+                          color: AppColors.neonAmber),
+                      tooltip: 'Copy PC Clipboard to Phone',
+                      style: IconButton.styleFrom(
+                          backgroundColor: AppColors.zinc900),
+                      onPressed: () async {
+                        final text =
+                            await controller.copyPcClipboardToPhone();
+                        if (context.mounted && text != null && text.isNotEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Copied: "${text.length > 20 ? '${text.substring(0, 20)}...' : text}"'),
+                              backgroundColor: AppColors.neonAmber,
+                              duration: const Duration(milliseconds: 1200),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 6),
+
                     // Close Modal
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: AppColors.zinc400),
-                      style: IconButton.styleFrom(backgroundColor: AppColors.zinc900),
+                      icon: const Icon(Icons.close_rounded,
+                          color: AppColors.zinc400),
+                      style: IconButton.styleFrom(
+                          backgroundColor: AppColors.zinc900),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -119,83 +146,146 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
             ),
           ),
 
-          // 2. Main Trackpad Touch Area
+          // 2. Main Trackpad Touch Area with Immediate Tap, Drag-and-Hold & 3-Finger Windows Gestures
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Listener(
+                behavior: HitTestBehavior.opaque,
                 onPointerDown: (event) {
-                  setState(() => _pointerCount++);
-                  if (_pointerCount == 2) {
-                    _lastTwoFingerPos = event.localPosition;
+                  _pointerCount++;
+                  _activePointers.add(event.pointer);
+                  final now = DateTime.now().millisecondsSinceEpoch;
+
+                  if (_pointerCount == 1) {
+                    _touchStartPos = event.position;
+                    _touchStartTime = now;
+                    _hasMoved = false;
+
+                    // Double-tap and hold detection (<280ms between taps)
+                    if (now - _lastTapTime < 280) {
+                      _isDragging = true;
+                      controller.mouseDown('left');
+                      HapticEngine.selection();
+                    }
+                  } else if (_pointerCount >= 3) {
+                    _threeFingerStartY = event.position.dy;
+                    _threeFingerStartX = event.position.dx;
+                    _threeFingerTriggered = false;
+                  }
+                  setState(() {});
+                },
+                onPointerMove: (event) {
+                  if (_pointerCount == 1) {
+                    final dist = (event.position - _touchStartPos).distance;
+                    if (dist > 4) {
+                      _hasMoved = true;
+                    }
+                    controller.onPanUpdate(event.delta.dx, event.delta.dy);
+                  } else if (_pointerCount == 2) {
+                    controller.onScrollUpdate(event.delta.dy);
+                  } else if (_pointerCount == 3 && !_threeFingerTriggered) {
+                    final deltaY = event.position.dy - _threeFingerStartY;
+                    final deltaX = event.position.dx - _threeFingerStartX;
+
+                    if (deltaY < -40) {
+                      // 3-Finger Swipe Up -> Windows Task View (Win+Tab)
+                      _threeFingerTriggered = true;
+                      HapticEngine.medium();
+                      controller.sendKey('tab', modifiers: ['win']);
+                    } else if (deltaY > 40) {
+                      // 3-Finger Swipe Down -> Show Desktop (Win+D)
+                      _threeFingerTriggered = true;
+                      HapticEngine.medium();
+                      controller.sendShowDesktop();
+                    } else if (deltaX.abs() > 45) {
+                      // 3-Finger Swipe Left/Right -> Alt+Tab
+                      _threeFingerTriggered = true;
+                      HapticEngine.medium();
+                      controller.sendAltTab();
+                    }
                   }
                 },
                 onPointerUp: (event) {
-                  setState(() => _pointerCount = (_pointerCount - 1).clamp(0, 5));
+                  _pointerCount = (_pointerCount - 1).clamp(0, 5);
+                  _activePointers.remove(event.pointer);
+                  final now = DateTime.now().millisecondsSinceEpoch;
+
+                  if (_isDragging) {
+                    _isDragging = false;
+                    controller.mouseUp('left');
+                  } else if (!_hasMoved && (now - _touchStartTime) < 220) {
+                    // Immediate 1-Finger Tap -> Left Click (Zero 300ms disambiguation delay)
+                    if (_pointerCount == 0) {
+                      controller.clickLeft();
+                      _lastTapTime = now;
+                    } else if (_pointerCount == 1) {
+                      // 2-Finger Tap -> Right Click
+                      controller.clickRight();
+                    }
+                  }
+
+                  if (_pointerCount == 0) {
+                    controller.onPanEnd();
+                  }
+                  setState(() {});
                 },
                 onPointerCancel: (event) {
-                  setState(() => _pointerCount = (_pointerCount - 1).clamp(0, 5));
+                  _pointerCount = (_pointerCount - 1).clamp(0, 5);
+                  _activePointers.remove(event.pointer);
+                  if (_isDragging) {
+                    _isDragging = false;
+                    controller.mouseUp('left');
+                  }
+                  setState(() {});
                 },
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    // 1 Finger Tap -> Left Click
-                    if (_pointerCount <= 1) {
-                      controller.clickLeft();
-                    }
-                  },
-                  onDoubleTap: () {
-                    // Double Tap -> Double Click
-                    controller.clickLeft(isDouble: true);
-                  },
-                  onSecondaryTap: () {
-                    // 2 Finger Tap / Right Tap -> Right Click
-                    controller.clickRight();
-                  },
-                  onPanUpdate: (details) {
-                    if (_pointerCount >= 2) {
-                      // 2-Finger Scroll
-                      controller.onScrollUpdate(details.delta.dy);
-                    } else {
-                      // 1-Finger Cursor Move
-                      controller.onPanUpdate(details.delta.dx, details.delta.dy);
-                    }
-                  },
-                  onPanEnd: (_) => controller.onPanEnd(),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: AppColors.zinc900,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.zinc800, width: 1.5),
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.zinc900,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _isDragging ? AppColors.neonCyan : AppColors.zinc800,
+                      width: _isDragging ? 2.0 : 1.5,
                     ),
-                    child: Stack(
-                      children: [
-                        // Subtle center grid guides
-                        Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.touch_app_rounded,
-                                color: AppColors.zinc700.withOpacity(0.5),
-                                size: 40,
+                  ),
+                  child: Stack(
+                    children: [
+                      // Subtle center grid guides
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _isDragging
+                                  ? Icons.pan_tool_rounded
+                                  : Icons.touch_app_rounded,
+                              color: _isDragging
+                                  ? AppColors.neonCyan
+                                  : AppColors.zinc700.withValues(alpha: 0.5),
+                              size: 40,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _isDragging
+                                  ? 'DRAG & DROP ACTIVE\nRelease to drop'
+                                  : '1-Finger: Instant Tap / Double-Tap Drag\n2-Fingers: Scroll • 3-Fingers: Win+Tab / Win+D',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: _isDragging
+                                    ? AppColors.neonCyan
+                                    : AppColors.zinc600.withValues(alpha: 0.8),
+                                fontSize: 11,
+                                fontWeight: _isDragging
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                height: 1.4,
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '1-Finger Pan: Move Cursor • Tap: Left Click\n2-Fingers: Scroll & Right Click',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.zinc600.withOpacity(0.8),
-                                  fontSize: 11,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -220,10 +310,15 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: AppColors.zinc800, width: 1.5),
+                          side: const BorderSide(
+                              color: AppColors.zinc800, width: 1.5),
                         ),
                       ),
-                      child: const Text('LEFT CLICK', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5)),
+                      child: const Text('LEFT CLICK',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              letterSpacing: 0.5)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -238,10 +333,12 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: AppColors.zinc800, width: 1.5),
+                        side: const BorderSide(
+                            color: AppColors.zinc800, width: 1.5),
                       ),
                     ),
-                    child: const Icon(Icons.radio_button_checked_rounded, size: 20),
+                    child: const Icon(Icons.radio_button_checked_rounded,
+                        size: 20),
                   ),
                   const SizedBox(width: 8),
 
@@ -256,10 +353,15 @@ class _TrackpadModalState extends ConsumerState<TrackpadModal> {
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: AppColors.zinc800, width: 1.5),
+                          side: const BorderSide(
+                              color: AppColors.zinc800, width: 1.5),
                         ),
                       ),
-                      child: const Text('RIGHT CLICK', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5)),
+                      child: const Text('RIGHT CLICK',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              letterSpacing: 0.5)),
                     ),
                   ),
                 ],

@@ -11,6 +11,9 @@ importers:
       bufferutil:
         specifier: ^4.1.0
         version: 4.1.0
+      electron-reload:
+        specifier: 2.0.0-alpha.1
+        version: 2.0.0-alpha.1
       koffi:
         specifier: ^2.9.2
         version: 2.16.3
@@ -1089,6 +1092,9 @@ packages:
 
   electron-publish@26.15.3:
     resolution: {integrity: sha512-g/2bn8YTavY4cuS5F+jOS7zmZbXXBV8KZ8yHKfJjFPoKtzBqrpCdNPxBd3tqdBwP7BVd0lGzf7Bk2s0KesWZ4Q==}
+
+  electron-reload@2.0.0-alpha.1:
+    resolution: {integrity: sha512-hTde7gv0TEqxbxlB3pj2CwoyCQ9sdiQrcP8GkpzhosxyVeYM3mZbMEVKCZK3L0fED7Mz5A9IWmK7zEvi4H3P1g==}
 
   electron-to-chromium@1.5.420:
     resolution: {integrity: sha512-2yD6XreGusOfNV+dUcvipJEXc3n/n7fgr7996aszTG+YY5E4mqM4tOq/3uhP129cazL9YHbVWSpc79ePotWtPA==}
@@ -3354,6 +3360,10 @@ snapshots:
       mime: 2.6.0
     transitivePeerDependencies:
       - supports-color
+
+  electron-reload@2.0.0-alpha.1:
+    dependencies:
+      chokidar: 3.6.0
 
   electron-to-chromium@1.5.420: {}
 

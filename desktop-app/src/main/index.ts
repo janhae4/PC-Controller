@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, screen, powerMonitor } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,12 +12,14 @@ import { WatchdogService } from './services/watchdog';
 import { CertificateService } from './services/certificate';
 import { UpdateService } from './services/updater';
 import { WsServer } from './server/ws_server';
+import { UdpServer } from './server/udp_server';
 import { MdnsAdvertiser } from './server/mdns';
 import { TrayManager } from './tray';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PORT = 8080;
+const UDP_PORT = 8081;
 const VERSION = app.getVersion() || '1.0.0';
 
 // Desktop Application Settings State
@@ -41,7 +43,8 @@ const scheduler = new PowerSchedulerService(driver);
 const watchdog = new WatchdogService(driver, session, 1000);
 const updateService = new UpdateService(VERSION, 'janhae4/PC-Controller');
 const wsServer = new WsServer(PORT, VERSION, driver, session, scheduler, tlsCreds);
-const mdns = new MdnsAdvertiser(PORT, VERSION, 'Local PC Controller', certService.getFingerprint());
+const udpServer = new UdpServer({ port: UDP_PORT, driver, session });
+const mdns = new MdnsAdvertiser(PORT, VERSION, os.hostname(), certService.getFingerprint());
 
 // Configure initial server security permissions
 wsServer.setSecurityPermissions({
@@ -119,7 +122,10 @@ async function createWindow() {
 
   win.once('ready-to-show', () => {
     positionWindowBottomRight(win);
-    // Silent start in system traybar - do not show window until user clicks tray icon
+    // Auto-show in dev mode so live changes and HMR are immediately visible
+    if (process.env.VITE_DEV_SERVER_URL) {
+      win?.show();
+    }
   });
 
   win.on('show', () => {
@@ -183,6 +189,7 @@ app.whenReady().then(async () => {
 
   // 2. Start Server & Background Services
   await wsServer.start();
+  await udpServer.start();
   mdns.start();
   watchdog.start();
 
@@ -246,6 +253,23 @@ app.whenReady().then(async () => {
   screen.on('display-added', () => {
     if (win && !win.isDestroyed() && win.isVisible()) {
       positionWindowBottomRight(win);
+    }
+  });
+
+  // 6. Monitor Workstation Sleep / Resume Events
+  powerMonitor.on('suspend', () => {
+    console.log('[System Power 💤] Host workstation entering sleep / suspend mode.');
+  });
+
+  powerMonitor.on('resume', () => {
+    console.log('[System Power ⚡] Host workstation resumed from sleep. Re-announcing mDNS service.');
+    try {
+      mdns.stop();
+      setTimeout(() => {
+        mdns.start();
+      }, 1500);
+    } catch (err) {
+      console.warn('[System Power] Failed to re-announce mDNS on resume:', err);
     }
   });
 
@@ -317,8 +341,8 @@ function setupIpcHandlers() {
     if (!parsed.success) {
       return { success: false, error: 'Invalid client ID' };
     }
-    const success = wsServer.disconnectClient(parsed.data.id);
-    return { success };
+    const success = wsServer.disconnectClient(parsed.data.id, 'You have been disconnected from PC.');
+    return { success, pairedDeviceCount: session.getPairedDeviceCount() };
   });
 
   ipcMain.handle('revoke-paired-device', (_, payload: unknown) => {
@@ -327,7 +351,7 @@ function setupIpcHandlers() {
       return { success: false, error: 'Invalid token' };
     }
     const token = parsed.data.token;
-    wsServer.disconnectClient(token);
+    wsServer.disconnectClient(token, 'Your device authorization has been revoked by PC.');
     const success = session.revokePairedDevice(token);
     return { success, pairedDeviceCount: session.getPairedDeviceCount() };
   });
@@ -349,8 +373,13 @@ function setupIpcHandlers() {
   });
 
   ipcMain.handle('get-server-info', () => {
+    const allIps = mdns.getAllLocalIPs();
+    const primaryIp = allIps.length > 0 ? allIps[0].ip : mdns.getLocalIP();
+    const altIps = allIps.filter((i) => i.ip !== primaryIp && !i.isVirtual).map((i) => i.ip);
+
     return {
-      ip: mdns.getLocalIP(),
+      ip: primaryIp,
+      altIps,
       port: PORT,
       version: VERSION,
       hostname: os.hostname(),
@@ -360,6 +389,7 @@ function setupIpcHandlers() {
       connectedClients: wsServer.getConnectedClientCount(),
       tls: true,
       fingerprint: certService.getFingerprint(),
+      mac: mdns.getLocalMac(),
     };
   });
 
@@ -472,6 +502,7 @@ function setupIpcHandlers() {
 
   ipcMain.handle('revoke-all-paired-devices', () => {
     session.revokeAllPairedDevices();
+    wsServer.disconnectAllClients('All paired devices have been revoked by PC host.');
     return { success: true, pairedDeviceCount: 0 };
   });
 

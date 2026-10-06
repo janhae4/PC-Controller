@@ -8,6 +8,8 @@ import 'package:flutter/rendering.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../security/spake2p.dart';
+import '../security/token_storage.dart';
+import '../utils/device_utils.dart';
 import 'protocol_envelope.dart';
 
 enum WsConnectionState {
@@ -18,6 +20,7 @@ enum WsConnectionState {
   authenticated,
   reconnecting,
   error,
+  kicked,
 }
 
 /// Pure WebSocket Connection Manager handling real-time stream, in-band auth, and fail-safe heartbeats.
@@ -36,12 +39,17 @@ class WebSocketClient {
   int _reconnectAttempts = 0;
 
   WsConnectionState _state = WsConnectionState.disconnected;
+  final TokenStorage _tokenStorage;
+
+  WebSocketClient({TokenStorage? tokenStorage})
+      : _tokenStorage = tokenStorage ?? TokenStorage();
 
   // Reactive Stream Controllers
   final _stateController = StreamController<WsConnectionState>.broadcast();
   final _messagesController = StreamController<MessageEnvelope>.broadcast();
   final _telemetryController = StreamController<SystemStats>.broadcast();
   final _responsesController = StreamController<MessageEnvelope>.broadcast();
+  final _kickedController = StreamController<String>.broadcast();
 
   // Pending Completers for request-response pairing (by correlation ID or auth action)
   final Map<String, Completer<MessageEnvelope>> _pendingRequests = {};
@@ -54,6 +62,7 @@ class WebSocketClient {
   Stream<MessageEnvelope> get messagesStream => _messagesController.stream;
   Stream<SystemStats> get telemetryStream => _telemetryController.stream;
   Stream<MessageEnvelope> get responsesStream => _responsesController.stream;
+  Stream<String> get kickedStream => _kickedController.stream;
 
   WsConnectionState get state => _state;
   bool get isAuthenticated => _state == WsConnectionState.authenticated;
@@ -113,13 +122,13 @@ class WebSocketClient {
           if (actualSha256 == expected) {
             return true; // Trusted pinned certificate
           }
-          print('[TLS Pinning] ⚠️ Certificate fingerprint mismatch! Expected: $expected, Got: $actualSha256');
+          debugPrint('[TLS Pinning] ⚠️ Certificate fingerprint mismatch! Expected: $expected, Got: $actualSha256');
           return false;
         }
 
         // TOFU (Trust On First Use): Accept local self-signed cert and record fingerprint for session
         _fingerprint = actualSha256;
-        print('[TLS] 🔒 Accepted self-signed TLS certificate with SHA-256 fingerprint: $actualSha256');
+        debugPrint('[TLS] 🔒 Accepted self-signed TLS certificate with SHA-256 fingerprint: $actualSha256');
         return true;
       };
 
@@ -160,6 +169,14 @@ class WebSocketClient {
 
       _messagesController.add(envelope);
 
+      // 0. Check for Kicked notification / error from host
+      if (envelope.isKicked) {
+        final reason = (envelope.payload['message'] as String?) ??
+            'You have been disconnected from PC.';
+        unawaited(_handleKicked(reason));
+        return;
+      }
+
       // 1. Match pending request by correlation ID first (so sendCommandWithAck / sendRequest receives response)
       if (_pendingRequests.containsKey(envelope.id)) {
         _pendingRequests.remove(envelope.id)?.complete(envelope);
@@ -180,6 +197,12 @@ class WebSocketClient {
            envelope.action == Action.authenticate ||
            envelope.action == Action.spakeConfirm)) {
         final authResult = envelope.extractAuthResult();
+        if (authResult?.errorCode == ErrorCodes.kicked ||
+            authResult?.errorCode == ErrorCodes.authInvalidToken) {
+          final reason = authResult?.message ?? 'You have been disconnected from PC.';
+          unawaited(_handleKicked(reason));
+          return;
+        }
         if (authResult?.success == true) {
           if (authResult?.token != null) {
             _token = authResult!.token;
@@ -199,8 +222,13 @@ class WebSocketClient {
   }
 
   /// Sends a zero-knowledge SPAKE2+ or in-band PIN pairing request over the active WebSocket.
-  Future<AuthResult> pair(String pin, {String? clientName, String? os}) async {
-    debugPrint('Attempting to pair with PIN: $pin, clientName: $clientName, os: $os');
+  Future<AuthResult> pair(
+    String pin, {
+    String? clientName,
+    String? os,
+    String? clientDeviceId,
+  }) async {
+    debugPrint('Attempting to pair with PIN: $pin, clientName: $clientName, os: $os, deviceId: $clientDeviceId');
     if (_channel == null || _state == WsConnectionState.disconnected) {
       return const AuthResult(
         success: false,
@@ -212,9 +240,9 @@ class WebSocketClient {
     _setState(WsConnectionState.authenticating);
     _pendingAuthCompleter = Completer<AuthResult>();
 
-    String detectedName = clientName ?? Platform.localHostname;
+    String detectedName = clientName ?? '';
     if (detectedName.isEmpty || detectedName == 'localhost') {
-      detectedName = '${Platform.operatingSystem.toUpperCase()} Phone';
+      detectedName = await DeviceUtils.getDeviceName();
     }
 
     debugPrint('Detected client name for pairing: $detectedName, OS: ${os ?? Platform.operatingSystem}');
@@ -270,6 +298,7 @@ class WebSocketClient {
             confirmA: confirmAHex,
             clientName: detectedName,
             os: os ?? Platform.operatingSystem,
+            clientDeviceId: clientDeviceId,
           );
           debugPrint('Sending SPAKE2+ confirmation: ${confirmEnv.toRawJson()}');
           send(confirmEnv);
@@ -289,7 +318,7 @@ class WebSocketClient {
         }
       }
     } catch (e) {
-      print('[SPAKE2+] Handshake error: $e. Falling back to standard pairing.');
+      debugPrint('[SPAKE2+] Handshake error: $e. Falling back to standard pairing.');
     }
 
     // Fallback to standard pairing envelope if SPAKE2+ fails or is unsupported
@@ -297,6 +326,7 @@ class WebSocketClient {
       pin,
       clientName: detectedName,
       os: os ?? Platform.operatingSystem,
+      clientDeviceId: clientDeviceId,
     );
     send(pairEnvelope);
 
@@ -392,11 +422,36 @@ class WebSocketClient {
   }
 
   void _onDisconnected() {
+    final closeCode = _channel?.closeCode;
+    final closeReason = _channel?.closeReason;
+    final wasKicked = closeCode == 4003 ||
+        (closeReason != null && closeReason.toLowerCase().contains('kick'));
+
+    if (wasKicked) {
+      unawaited(_handleKicked(closeReason ?? 'You have been disconnected from PC.'));
+      return;
+    }
+
     _cleanupSocket();
     _setState(WsConnectionState.disconnected);
 
     if (_shouldReconnect && _host != null && _port != null) {
       _scheduleReconnect();
+    }
+  }
+
+  Future<void> _handleKicked(String reason) async {
+    debugPrint('[WebSocket Client] 🚫 Kicked by PC host: $reason');
+    _shouldReconnect = false;
+    _reconnectTimer?.cancel();
+    _token = null;
+    try {
+      await _tokenStorage.clearToken();
+    } catch (_) {}
+    _cleanupSocket();
+    _setState(WsConnectionState.kicked);
+    if (!_kickedController.isClosed) {
+      _kickedController.add(reason);
     }
   }
 
@@ -418,7 +473,9 @@ class WebSocketClient {
 
     _reconnectTimer = Timer(Duration(seconds: delaySec), () {
       if (_shouldReconnect) {
-        _initiateConnection();
+        _initiateConnection().catchError((e) {
+          debugPrint('[WebSocket Client] ⚠️ Auto-reconnect attempt failed ($e), will retry with backoff...');
+        });
       }
     });
   }
@@ -506,5 +563,6 @@ class WebSocketClient {
     _messagesController.close();
     _telemetryController.close();
     _responsesController.close();
+    _kickedController.close();
   }
 }

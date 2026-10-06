@@ -8,8 +8,6 @@ import '../controllers/discovery_controller.dart';
 import '../widgets/pin_pairing_modal.dart';
 import '../widgets/qr_pairing_modal.dart';
 import '../widgets/sas_verification_modal.dart';
-import '../widgets/update_banner_widget.dart';
-import '../../../../core/services/update_service.dart';
 
 /// Redesigned, ultra-clean and elegant Discovery Dashboard for PC pairing.
 class DiscoveryScreen extends ConsumerWidget {
@@ -233,6 +231,107 @@ class DiscoveryScreen extends ConsumerWidget {
     );
   }
 
+  void _showManualMacDialog(BuildContext context, WidgetRef ref) {
+    final macController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.zinc900,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.zinc800),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.bolt_rounded, color: AppColors.neonAmber, size: 24),
+            SizedBox(width: 8),
+            Text(
+              'Wake-on-LAN',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'No MAC address was automatically saved for this PC. Enter the physical MAC address to send a Wake-on-LAN magic packet:',
+              style: TextStyle(color: AppColors.zinc400, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: macController,
+              autofocus: true,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontFamily: 'monospace',
+                fontSize: 14,
+              ),
+              decoration: InputDecoration(
+                labelText: 'MAC Address (e.g. AA:BB:CC:DD:EE:FF)',
+                labelStyle: const TextStyle(color: AppColors.zinc500, fontSize: 12),
+                filled: true,
+                fillColor: AppColors.zinc950,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.zinc800),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.neonAmber),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.zinc400)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final mac = macController.text.trim();
+              if (mac.isNotEmpty) {
+                Navigator.of(ctx).pop();
+                final success = await ref
+                    .read(discoveryControllerProvider.notifier)
+                    .wakeRecentPc(manualMac: mac);
+                if (context.mounted) {
+                  final state = ref.read(discoveryControllerProvider);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        success
+                            ? '⚡ Wake-on-LAN packet sent to $mac'
+                            : (state.errorMessage ?? 'Could not send Wake-on-LAN packet'),
+                      ),
+                      backgroundColor:
+                          success ? AppColors.neonEmerald : AppColors.neonCrimson,
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.neonAmber,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Wake PC', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(discoveryControllerProvider);
@@ -254,7 +353,6 @@ class DiscoveryScreen extends ConsumerWidget {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // 1. Unified PC Controller App Bar
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                 sliver: SliverToBoxAdapter(
@@ -266,46 +364,43 @@ class DiscoveryScreen extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.zinc800),
                     ),
+                    width: double.infinity,
                     child: Row(
                       children: [
-                        // Left Brand & Live Status (Expanded to fill available space without overflowing)
+                        // Left Brand & Live Status (Expanded to fill all remaining space)
                         Expanded(
                           child: Row(
                             children: [
                               Container(
-                                width: 26,
-                                height: 26,
+                                width: 28,
+                                height: 28,
                                 decoration: BoxDecoration(
-                                  color: AppColors.neonCyan.withOpacity(0.12),
-                                  borderRadius: BorderRadius.circular(7),
+                                  color: AppColors.neonCyan
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                      color:
-                                          AppColors.neonCyan.withOpacity(0.35)),
+                                      color: AppColors.neonCyan
+                                          .withValues(alpha: 0.35)),
                                 ),
                                 child: const Icon(Icons.radio,
-                                    size: 14, color: AppColors.neonCyan),
+                                    size: 15, color: AppColors.neonCyan),
                               ),
-                              const SizedBox(width: 8),
+                            const SizedBox(width: 8),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Row(children: [
-                                      Flexible(
-                                        flex: 8,
-                                        child: Text(
-                                          'PC CONTROLLER',
-                                          style: TextStyle(
-                                            color: AppColors.textPrimary,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.5,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                    const Text(
+                                      'PC CONTROLLER',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: AppColors.textPrimary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
                                       ),
-                                    ]),
+                                    ),
                                     const SizedBox(height: 2),
                                     Row(
                                       children: [
@@ -321,7 +416,8 @@ class DiscoveryScreen extends ConsumerWidget {
                                                 ? [
                                                     BoxShadow(
                                                       color: AppColors.neonCyan
-                                                          .withOpacity(0.8),
+                                                          .withValues(
+                                                              alpha: 0.8),
                                                       blurRadius: 4,
                                                     ),
                                                   ]
@@ -334,6 +430,7 @@ class DiscoveryScreen extends ConsumerWidget {
                                             state.isScanning
                                                 ? 'Scanning Wi-Fi...'
                                                 : 'Ready to pair',
+                                            maxLines: 1,
                                             style: const TextStyle(
                                               color: AppColors.zinc400,
                                               fontSize: 10.5,
@@ -351,7 +448,7 @@ class DiscoveryScreen extends ConsumerWidget {
                           ),
                         ),
 
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
 
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -365,11 +462,13 @@ class DiscoveryScreen extends ConsumerWidget {
                                     onSuccess: onConnected);
                               },
                             ),
+                            const SizedBox(width: 4),
                             _HeaderIconButton(
                               icon: Icons.add_rounded,
                               tooltip: 'Add by IP',
                               onTap: () => _showManualIpDialog(context, ref),
                             ),
+                            const SizedBox(width: 4),
                             _HeaderIconButton(
                               icon: Icons.refresh_rounded,
                               tooltip: 'Rescan Wi-Fi',
@@ -378,6 +477,7 @@ class DiscoveryScreen extends ConsumerWidget {
                                 controller.startDiscovery();
                               },
                             ),
+                            const SizedBox(width: 4),
                             _HeaderIconButton(
                               icon: Icons.settings_outlined,
                               tooltip: 'Settings',
@@ -393,7 +493,7 @@ class DiscoveryScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              
+
               // 3. Saved / Recent Workstation Hero Card
               if (state.lastPairedHost != null)
                 SliverPadding(
@@ -409,6 +509,31 @@ class DiscoveryScreen extends ConsumerWidget {
                           host: state.lastPairedHost!,
                           isOnline: state.isRecentOnline,
                           isConnecting: state.isConnecting,
+                          isWaking: state.isWaking,
+                          onWake: () async {
+                            if (state.lastPairedMac == null ||
+                                state.lastPairedMac!.isEmpty) {
+                              _showManualMacDialog(context, ref);
+                              return;
+                            }
+                            final success = await controller.wakeRecentPc();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    success
+                                        ? '⚡ Wake-on-LAN Magic Packet sent to ${state.lastPairedName ?? "PC"} (${state.lastPairedMac ?? ""})'
+                                        : (state.errorMessage ??
+                                            'Could not send Wake-on-LAN packet. Connect to PC once to capture MAC address.'),
+                                  ),
+                                  backgroundColor: success
+                                      ? AppColors.neonEmerald
+                                      : AppColors.neonCrimson,
+                                  duration: const Duration(seconds: 3),
+                                ),
+                              );
+                            }
+                          },
                           onConnect: () async {
                             HapticEngine.medium();
                             final success =
@@ -490,10 +615,11 @@ class DiscoveryScreen extends ConsumerWidget {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.neonCrimson.withOpacity(0.12),
+                        color: AppColors.neonCrimson.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                            color: AppColors.neonCrimson.withOpacity(0.35)),
+                            color:
+                                AppColors.neonCrimson.withValues(alpha: 0.35)),
                       ),
                       child: Row(
                         children: [
@@ -526,16 +652,20 @@ class _RecentDeviceCard extends StatelessWidget {
   final String host;
   final bool? isOnline;
   final bool isConnecting;
+  final bool isWaking;
   final VoidCallback onConnect;
   final VoidCallback onForget;
+  final VoidCallback? onWake;
 
   const _RecentDeviceCard({
     required this.name,
     required this.host,
     required this.isOnline,
     required this.isConnecting,
+    this.isWaking = false,
     required this.onConnect,
     required this.onForget,
+    this.onWake,
   });
 
   @override
@@ -548,13 +678,13 @@ class _RecentDeviceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDeviceOnline
-              ? AppColors.neonEmerald.withOpacity(0.35)
+              ? AppColors.neonEmerald.withValues(alpha: 0.35)
               : AppColors.zinc800,
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
+            color: Colors.black.withValues(alpha: 0.3),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -562,140 +692,238 @@ class _RecentDeviceCard extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: isConnecting ? null : onConnect,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                // PC Icon with Status Dot attached on top-right
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: isDeviceOnline
-                            ? AppColors.neonEmerald.withOpacity(0.12)
-                            : AppColors.zinc800,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDeviceOnline
-                              ? AppColors.neonEmerald.withOpacity(0.3)
-                              : AppColors.zinc700,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.desktop_windows_rounded,
-                        color: isDeviceOnline
-                            ? AppColors.neonEmerald
-                            : AppColors.zinc400,
-                        size: 24,
-                      ),
-                    ),
-                    // Floating Status Dot
-                    Positioned(
-                      top: -2,
-                      right: -2,
-                      child: Container(
-                        width: 10,
-                        height: 10,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Row: Icon + PC Name & IP Subtitle + Forget Button
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // PC Icon with Status Dot
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
                           color: isDeviceOnline
+                              ? AppColors.neonEmerald.withValues(alpha: 0.12)
+                              : AppColors.neonAmber.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDeviceOnline
+                                ? AppColors.neonEmerald.withValues(alpha: 0.3)
+                                : AppColors.neonAmber.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Icon(
+                          isDeviceOnline
+                              ? Icons.desktop_windows_rounded
+                              : Icons.nightlight_round,
+                          color: isDeviceOnline
                               ? AppColors.neonEmerald
-                              : AppColors.zinc600,
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: AppColors.zinc900, width: 2),
-                          boxShadow: isDeviceOnline
-                              ? [
-                                  BoxShadow(
-                                    color:
-                                        AppColors.neonEmerald.withOpacity(0.8),
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : null,
+                              : AppColors.neonAmber,
+                          size: 22,
+                        ),
+                      ),
+                      Positioned(
+                        top: -2,
+                        right: -2,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: isDeviceOnline
+                                ? AppColors.neonEmerald
+                                : AppColors.neonAmber,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.zinc900, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: (isDeviceOnline
+                                        ? AppColors.neonEmerald
+                                        : AppColors.neonAmber)
+                                    .withValues(alpha: 0.8),
+                                blurRadius: 6,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 12),
+                  // Device Name & Status / IP
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.2,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isDeviceOnline
+                                    ? AppColors.neonEmerald.withValues(alpha: 0.15)
+                                    : AppColors.neonAmber.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: isDeviceOnline
+                                      ? AppColors.neonEmerald.withValues(alpha: 0.4)
+                                      : AppColors.neonAmber.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Text(
+                                isDeviceOnline ? 'ONLINE' : 'SLEEPING / OFFLINE',
+                                style: TextStyle(
+                                  color: isDeviceOnline
+                                      ? AppColors.neonEmerald
+                                      : AppColors.neonAmber,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: AppColors.darkSlot,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: AppColors.zinc800),
+                              ),
+                              child: Text(
+                                host,
+                                style: const TextStyle(
+                                  color: AppColors.zinc400,
+                                  fontSize: 11,
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: AppColors.zinc500, size: 18),
+                    onPressed: onForget,
+                    tooltip: 'Forget Saved PC',
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(6),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // Bottom Action Row
+              if (isConnecting)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.neonCyan),
+                    ),
+                  ),
+                )
+              else if (isDeviceOnline)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: onConnect,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.neonEmerald,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      elevation: 0,
+                    ),
+                    child: const Text(
+                      'Connect to PC',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    if (onWake != null)
+                      Expanded(
+                        flex: 3,
+                        child: ElevatedButton.icon(
+                          onPressed: isWaking ? null : onWake,
+                          icon: isWaking
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                )
+                              : const Icon(Icons.bolt_rounded, size: 18),
+                          label: Text(
+                            isWaking ? 'Waking...' : 'Wake PC',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.neonAmber,
+                            foregroundColor: Colors.black,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            elevation: 0,
+                          ),
+                        ),
+                      ),
+                    if (onWake != null) const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton(
+                        onPressed: onConnect,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.neonCyan,
+                          side: BorderSide(color: AppColors.neonCyan.withValues(alpha: 0.5)),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text(
+                          'Pair / PIN',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
                         ),
                       ),
                     ),
                   ],
                 ),
-
-                const SizedBox(width: 14),
-
-                // Device Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.2,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        host,
-                        style: const TextStyle(
-                          color: AppColors.zinc400,
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(width: 10),
-
-                // Connect Button or Loader
-                if (isConnecting)
-                  const SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: AppColors.neonCyan),
-                  )
-                else
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ElevatedButton(
-                        onPressed: onConnect,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.neonCyan,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          elevation: 0,
-                        ),
-                        child: const Text(
-                          'Connect',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.more_vert_rounded,
-                            color: AppColors.zinc500, size: 20),
-                        onPressed: onForget,
-                        tooltip: 'Forget Device',
-                      ),
-                    ],
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
@@ -750,6 +978,9 @@ class _DiscoveredDeviceTile extends StatelessWidget {
                 ),
                 Text(
                   device.ip,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: AppColors.zinc500,
                       fontSize: 11,
@@ -761,13 +992,14 @@ class _DiscoveredDeviceTile extends StatelessWidget {
           ElevatedButton(
             onPressed: onPairTap,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neonCyan.withOpacity(0.15),
+              backgroundColor: AppColors.neonCyan.withValues(alpha: 0.15),
               foregroundColor: AppColors.neonCyanGlow,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: AppColors.neonCyan.withOpacity(0.4)),
+                side: BorderSide(
+                    color: AppColors.neonCyan.withValues(alpha: 0.4)),
               ),
             ),
             child: const Text('Pair PIN',
@@ -797,7 +1029,7 @@ class _EmptyDiscoveryCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
       decoration: BoxDecoration(
-        color: AppColors.zinc900.withOpacity(0.5),
+        color: AppColors.zinc900.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.zinc800),
       ),
@@ -894,9 +1126,9 @@ class _PulsingRadarIconState extends State<_PulsingRadarIcon>
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          color: AppColors.neonCyan.withOpacity(0.12),
+          color: AppColors.neonCyan.withValues(alpha: 0.12),
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.neonCyan.withOpacity(0.3)),
+          border: Border.all(color: AppColors.neonCyan.withValues(alpha: 0.3)),
         ),
         child: const Icon(
           Icons.qr_code_scanner_rounded,
@@ -925,7 +1157,7 @@ class _PulsingRadarIconState extends State<_PulsingRadarIcon>
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: AppColors.neonCyan
-                          .withOpacity((1.0 - _controller.value) * 0.45),
+                          .withValues(alpha: (1.0 - _controller.value) * 0.45),
                       width: 2,
                     ),
                   ),
@@ -937,13 +1169,13 @@ class _PulsingRadarIconState extends State<_PulsingRadarIcon>
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: AppColors.neonCyan.withOpacity(0.18),
+                  color: AppColors.neonCyan.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
-                  border:
-                      Border.all(color: AppColors.neonCyan.withOpacity(0.6)),
+                  border: Border.all(
+                      color: AppColors.neonCyan.withValues(alpha: 0.6)),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.neonCyan.withOpacity(0.35),
+                      color: AppColors.neonCyan.withValues(alpha: 0.35),
                       blurRadius: 10,
                     ),
                   ],

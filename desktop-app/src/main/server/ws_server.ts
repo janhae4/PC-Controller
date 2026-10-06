@@ -122,15 +122,61 @@ export class WsServer {
     return list;
   }
 
-  public disconnectClient(clientId: string): boolean {
+  public disconnectClient(clientId: string, reason: string = 'You have been disconnected from PC.'): boolean {
     for (const [ws, c] of this.clients.entries()) {
       if (c.id === clientId || c.ip === clientId || c.token === clientId) {
-        ws.close(1000, 'Disconnected by PC host');
-        this.clients.delete(ws);
+        // 1. Revoke the token so the phone cannot auto-reconnect or bypass pairing
+        if (c.token) {
+          this.session.revokePairedDevice(c.token);
+        } else if (c.ip) {
+          const cleanClientIp = c.ip.replace(/^.*:/, '');
+          for (const dev of this.session.getPairedDevices()) {
+            if (dev.ip === c.ip || dev.ip === cleanClientIp) {
+              this.session.revokePairedDevice(dev.token);
+            }
+          }
+        }
+
+        // 2. Send explicit KICK message envelope so the mobile app immediately knows it was kicked
+        const kickEnv: Envelope = {
+          id: crypto.randomUUID(),
+          type: MessageType.ERROR,
+          topic: Topic.Auth,
+          action: Action.Kicked,
+          payload: {
+            code: 'ERR_KICKED',
+            message: reason,
+          },
+          timestamp: Math.floor(Date.now() / 1000),
+        };
+
+        try {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(kickEnv));
+          }
+        } catch (err) {
+          console.warn('[WsServer] Failed to send kick envelope:', err);
+        }
+
+        // 3. Gracefully close WebSocket with custom code 4003 (Kicked by PC host)
+        setTimeout(() => {
+          try {
+            ws.close(4003, 'Kicked by PC host');
+          } catch {}
+          this.clients.delete(ws);
+        }, 50);
+
         return true;
       }
     }
     return false;
+  }
+
+  public disconnectAllClients(reason: string = 'All paired devices have been revoked by PC host.'): void {
+    const clientIds = Array.from(this.clients.values()).map((c) => c.id);
+    for (const id of clientIds) {
+      this.disconnectClient(id, reason);
+    }
   }
 
   public start(): Promise<void> {
@@ -224,6 +270,18 @@ export class WsServer {
         resolve();
       }
     });
+  }
+
+  private getLocalMac(): string {
+    const interfaces = os.networkInterfaces();
+    for (const addrs of Object.values(interfaces)) {
+      for (const iface of addrs || []) {
+        if (iface.family === 'IPv4' && !iface.internal && iface.mac && iface.mac !== '00:00:00:00:00:00') {
+          return iface.mac.toUpperCase();
+        }
+      }
+    }
+    return '';
   }
 
   private findMobileApkPath(): string | null {
@@ -325,23 +383,24 @@ export class WsServer {
       }
     }
 
-    if (url.pathname === '/api/v1/info') {
-      // Diagnostic information without leaking pairing PIN
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          name: 'Local PC Controller Agent (Electron)',
-          version: this.version,
-          os: os.platform(),
-          arch: os.arch(),
-          is_armed: this.session.getIsArmed(),
-          trust_paired_devices: this.session.getTrustPairedDevices(),
-          paired_devices_count: this.session.getPairedDeviceCount(),
-          timestamp: Math.floor(Date.now() / 1000),
-        })
-      );
-      return;
-    }
+      if (url.pathname === '/api/v1/info') {
+        // Diagnostic information without leaking pairing PIN
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            name: os.hostname(),
+            hostname: os.hostname(),
+            version: this.version,
+            os: os.platform(),
+            arch: os.arch(),
+            is_armed: this.session.getIsArmed(),
+            trust_paired_devices: this.session.getTrustPairedDevices(),
+            paired_devices_count: this.session.getPairedDeviceCount(),
+            timestamp: Math.floor(Date.now() / 1000),
+          })
+        );
+        return;
+      }
 
     res.writeHead(404);
     res.end('Not Found');
@@ -460,6 +519,7 @@ export class WsServer {
         const confirmA = env.payload?.confirmA;
         const clientName = env.payload?.client_name || env.payload?.device_name || (env.payload?.os ? `${env.payload.os.toUpperCase()} Phone` : 'Mobile Device');
         const os = env.payload?.os || 'Mobile';
+        const clientDeviceId = env.payload?.client_device_id || env.payload?.device_id;
         const spakeSession = this.spakeSessions.get(ws);
 
         if (!spakeSession) {
@@ -498,7 +558,7 @@ export class WsServer {
         }
 
         // Register paired device & issue token
-        const token = this.session.registerPairedDevice(clientName, client.ip);
+        const token = this.session.registerPairedDevice(clientName, client.ip, clientDeviceId);
         client.authenticated = true;
         client.clientName = clientName;
         client.os = os;
@@ -519,8 +579,9 @@ export class WsServer {
       if (env.action === Action.Pair) {
         const clientName = env.payload?.client_name || env.payload?.device_name || (env.payload?.os ? `${env.payload.os.toUpperCase()} Phone` : 'Mobile Device');
         const os = env.payload?.os || 'Mobile';
+        const clientDeviceId = env.payload?.client_device_id || env.payload?.device_id;
         const pin = env.payload?.pin;
-        const res = await this.session.verifyPIN(pin, clientName, client.ip);
+        const res = await this.session.verifyPIN(pin, clientName, client.ip, clientDeviceId);
         if (!res.success) {
           this.sendError(ws, env, 'ERR_AUTH_INVALID_PIN', res.error || 'Invalid PIN provided');
           return;
@@ -540,11 +601,13 @@ export class WsServer {
 
             if (!accepted) {
               console.log(`[WsServer] ❌ Pairing request DECLINED by PC user for ${clientName}`);
+              if (res.token) this.session.revokePairedDevice(res.token);
               this.sendError(ws, env, 'ERR_AUTH_REJECTED', 'Connection request was declined on PC.');
               return;
             }
           } catch (err) {
             console.error('[WsServer] Pairing approval error / timeout:', err);
+            if (res.token) this.session.revokePairedDevice(res.token);
             this.sendError(ws, env, 'ERR_AUTH_REJECTED', 'Pairing request timed out.');
             return;
           }
@@ -558,6 +621,7 @@ export class WsServer {
         this.sendAck(ws, env, {
           success: true,
           token: res.token,
+          mac: this.getLocalMac(),
           expires_in: 2592000,
           message: 'Pairing approved and successful',
         });
@@ -620,8 +684,43 @@ export class WsServer {
         this.handleClipboardCommand(ws, env);
         break;
 
+      case Topic.Process:
+        await this.handleProcessCommand(ws, env);
+        break;
+
       default:
         this.sendError(ws, env, 'ERR_CMD_NOT_SUPPORTED', `Unsupported topic: ${env.topic}`);
+    }
+  }
+
+  private async handleProcessCommand(ws: WebSocket, env: Envelope): Promise<void> {
+    switch (env.action) {
+      case Action.LaunchApp: {
+        const appId = env.payload?.app_id || env.payload?.app || '';
+        const ok = this.driver.launchApp(appId);
+        if (ok) {
+          this.sendAck(ws, env, { success: true, app: appId });
+        } else {
+          this.sendError(ws, env, 'ERR_CMD_NOT_SUPPORTED', `Application '${appId}' is not allowlisted.`);
+        }
+        break;
+      }
+
+      case Action.GetWindowList: {
+        const windows = await this.driver.getWindowList();
+        this.sendAck(ws, env, { windows });
+        break;
+      }
+
+      case Action.FocusWindow: {
+        const hWnd = Number(env.payload?.id || env.payload?.hwnd || 0);
+        const success = this.driver.focusWindow(hWnd);
+        this.sendAck(ws, env, { success });
+        break;
+      }
+
+      default:
+        this.sendError(ws, env, 'ERR_CMD_NOT_SUPPORTED', `Unsupported process action: ${env.action}`);
     }
   }
 
@@ -769,6 +868,16 @@ export class WsServer {
 
       case Action.MouseClick:
         this.driver.mouseClick(env.payload?.button || 'left', env.payload?.double || false);
+        this.sendAck(ws, env, { success: true });
+        break;
+
+      case Action.MouseDown:
+        this.driver.mouseDown(env.payload?.button || 'left');
+        this.sendAck(ws, env, { success: true });
+        break;
+
+      case Action.MouseUp:
+        this.driver.mouseUp(env.payload?.button || 'left');
         this.sendAck(ws, env, { success: true });
         break;
 

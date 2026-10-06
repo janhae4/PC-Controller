@@ -55,6 +55,8 @@ class Action {
   // Input Actions
   static const String mouseMove = 'mouse_move';
   static const String mouseClick = 'mouse_click';
+  static const String mouseDown = 'mouse_down';
+  static const String mouseUp = 'mouse_up';
   static const String mouseScroll = 'mouse_scroll';
   static const String keyboardType = 'keyboard_type';
   static const String keyboardKey = 'keyboard_key';
@@ -63,15 +65,23 @@ class Action {
   static const String setClipboard = 'set_clipboard';
   static const String getClipboard = 'get_clipboard';
 
+  // Process & Window Management
+  static const String launchApp = 'launch_app';
+  static const String getWindowList = 'get_window_list';
+  static const String focusWindow = 'focus_window';
+
   static const String armAutoLock = 'arm_autolock';
   static const String heartbeat = 'heartbeat';
   static const String systemStats = 'system_stats';
+  static const String kicked = 'kicked';
 }
 
 /// Standard error codes matching the tech spec.
 class ErrorCodes {
   static const String authInvalidPin = 'ERR_AUTH_INVALID_PIN';
   static const String authTokenExpired = 'ERR_AUTH_TOKEN_EXPIRED';
+  static const String authInvalidToken = 'ERR_AUTH_INVALID_TOKEN';
+  static const String kicked = 'ERR_KICKED';
   static const String authRequired = 'ERR_AUTH_REQUIRED';
   static const String cmdNotSupported = 'ERR_CMD_NOT_SUPPORTED';
   static const String execFailed = 'ERR_EXEC_FAILED';
@@ -183,13 +193,21 @@ class MessageEnvelope {
     );
   }
 
-  factory MessageEnvelope.pair(String pin, {String? clientName, String? os}) {
+  factory MessageEnvelope.pair(
+    String pin, {
+    String? clientName,
+    String? os,
+    String? clientDeviceId,
+  }) {
     final payload = <String, dynamic>{'pin': pin};
     if (clientName != null && clientName.isNotEmpty) {
       payload['client_name'] = clientName;
     }
     if (os != null && os.isNotEmpty) {
       payload['os'] = os;
+    }
+    if (clientDeviceId != null && clientDeviceId.isNotEmpty) {
+      payload['client_device_id'] = clientDeviceId;
     }
     return MessageEnvelope.command(
       topic: Topic.auth,
@@ -210,6 +228,7 @@ class MessageEnvelope {
     required String confirmA,
     String? clientName,
     String? os,
+    String? clientDeviceId,
   }) {
     final payload = <String, dynamic>{'confirmA': confirmA};
     if (clientName != null && clientName.isNotEmpty) {
@@ -217,6 +236,9 @@ class MessageEnvelope {
     }
     if (os != null && os.isNotEmpty) {
       payload['os'] = os;
+    }
+    if (clientDeviceId != null && clientDeviceId.isNotEmpty) {
+      payload['client_device_id'] = clientDeviceId;
     }
     return MessageEnvelope.command(
       topic: Topic.auth,
@@ -411,6 +433,24 @@ class MessageEnvelope {
     );
   }
 
+  factory MessageEnvelope.mouseDown([String button = 'left']) {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.input,
+      action: Action.mouseDown,
+      payload: {'button': button},
+    );
+  }
+
+  factory MessageEnvelope.mouseUp([String button = 'left']) {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.input,
+      action: Action.mouseUp,
+      payload: {'button': button},
+    );
+  }
+
   factory MessageEnvelope.mouseScroll(double dy) {
     return MessageEnvelope(
       type: MessageType.command,
@@ -455,9 +495,39 @@ class MessageEnvelope {
     );
   }
 
+  factory MessageEnvelope.launchApp(String appId) {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.process,
+      action: Action.launchApp,
+      payload: {'app_id': appId},
+    );
+  }
+
+  factory MessageEnvelope.getWindowList() {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.process,
+      action: Action.getWindowList,
+    );
+  }
+
+  factory MessageEnvelope.focusWindow(int windowId) {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.process,
+      action: Action.focusWindow,
+      payload: {'id': windowId},
+    );
+  }
+
   bool get isAck => type == MessageType.ack;
   bool get isError => type == MessageType.error;
   bool get isTelemetry => type == MessageType.telemetry;
+  bool get isKicked =>
+      action == Action.kicked ||
+      payload['code'] == ErrorCodes.kicked ||
+      (isError && payload['code'] == ErrorCodes.kicked);
 
   SystemStats? extractTelemetryStats() {
     if (topic == Topic.telemetry && action == Action.systemStats) {
@@ -474,6 +544,7 @@ class MessageEnvelope {
           token: payload['token'] as String?,
           expiresIn: payload['expires_in'] as int?,
           message: payload['message'] as String?,
+          mac: payload['mac'] as String?,
         );
       } else if (type == MessageType.error) {
         return AuthResult(
@@ -617,6 +688,7 @@ class AuthResult {
   final int? expiresIn;
   final String? errorCode;
   final String? message;
+  final String? mac;
 
   const AuthResult({
     required this.success,
@@ -624,5 +696,6 @@ class AuthResult {
     this.expiresIn,
     this.errorCode,
     this.message,
+    this.mac,
   });
 }

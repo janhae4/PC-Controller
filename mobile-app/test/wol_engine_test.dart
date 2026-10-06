@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/core/network/wol_engine.dart';
+import 'package:pc_controller_mobile/core/network/wol_engine.dart';
 
 void main() {
   group('WolEngine Magic Packet Generator Tests', () {
