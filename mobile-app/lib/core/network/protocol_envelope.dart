@@ -83,6 +83,7 @@ class ErrorCodes {
   static const String authInvalidToken = 'ERR_AUTH_INVALID_TOKEN';
   static const String kicked = 'ERR_KICKED';
   static const String authRequired = 'ERR_AUTH_REQUIRED';
+  static const String permissionDenied = 'ERR_PERMISSION_DENIED';
   static const String cmdNotSupported = 'ERR_CMD_NOT_SUPPORTED';
   static const String execFailed = 'ERR_EXEC_FAILED';
   static const String rateLimited = 'ERR_RATE_LIMITED';

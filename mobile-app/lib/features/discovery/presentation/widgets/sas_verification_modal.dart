@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/network/mdns_scanner.dart';
 import '../../../../core/network/websocket_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// Modal for Short Authentication String (SAS) Verification on Manual IP connections.
+/// Clean cross-platform Safety Code (SAS) verification bottom sheet for manual IP connections.
 class SasVerificationModal extends StatelessWidget {
   final DiscoveredDevice device;
   final String fingerprint;
@@ -26,9 +27,12 @@ class SasVerificationModal extends StatelessWidget {
     required ValueChanged<String> onConfirmed,
     required VoidCallback onDeclined,
   }) {
-    return showDialog(
+    return showModalBottomSheet(
       context: context,
-      barrierDismissible: false,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => SasVerificationModal(
         device: device,
         fingerprint: fingerprint,
@@ -40,194 +44,182 @@ class SasVerificationModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final sasCode = WebSocketClient.deriveSasCode(fingerprint);
     final sasEmojis = WebSocketClient.deriveSasEmojis(fingerprint);
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-    return Dialog(
-      backgroundColor: AppColors.zinc900,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AppColors.zinc800, width: 1.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(22.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Security Icon Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+    return AppSheetContainer(
+      padding: EdgeInsets.fromLTRB(22, 8, 22, bottomPadding + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              AppIconBadge(
+                icon: Icons.verified_user_rounded,
+                color: p.success,
+                size: 38,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.neonEmerald.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
+                    Text(
+                      'Verify Safety Code',
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.35,
                       ),
-                      child: const Icon(Icons.security_rounded,
-                          color: AppColors.neonEmerald, size: 22),
                     ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Safety Code Verification',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          '$device.name',
-                          style: const TextStyle(
-                              color: AppColors.zinc400, fontSize: 11),
-                        ),
-                      ],
+                    const SizedBox(height: 1),
+                    Text(
+                      device.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onDeclined();
-                  },
-                  icon:
-                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Prompt Question
-            const Text(
-              'Does the safety code match your PC screen?',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
               ),
+              AppIconButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Decline',
+                fillColor: p.surfaceElevated,
+                iconColor: p.textSecondary,
+                iconSize: 19,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onDeclined();
+                },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 18),
+
+          Text(
+            'Confirm that this safety code matches the code shown on your PC.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: p.textPrimary,
+              fontSize: 14.5,
+              fontWeight: FontWeight.w500,
+              height: 1.4,
             ),
+          ),
 
-            const SizedBox(height: 14),
+          const SizedBox(height: 18),
 
-            // 6-Digit SAS Code Badge
-            Container(
+          AppSurfaceCard(
+            color: p.isDark ? p.canvas : p.surfaceElevated,
+            borderColor: p.success.withValues(alpha: p.isDark ? 0.45 : 0.35),
+            radius: 16,
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+            child: SizedBox(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-              decoration: BoxDecoration(
-                color: AppColors.zinc950,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                    color: AppColors.neonEmerald.withValues(alpha: 0.5),
-                    width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.neonEmerald.withValues(alpha: 0.1),
-                    blurRadius: 16,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
               child: Column(
                 children: [
                   Text(
                     sasCode,
-                    style: const TextStyle(
-                      color: AppColors.neonEmerald,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      fontFamily: 'monospace',
+                    style: TextStyle(
+                      color: p.success,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 4,
+                      fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     sasEmojis,
-                    style: const TextStyle(fontSize: 22),
+                    style: const TextStyle(fontSize: 24),
                   ),
                 ],
               ),
             ),
+          ),
 
-            const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-            // MITM Security Explanation
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.zinc800.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.zinc800),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.shield_outlined,
-                      color: AppColors.zinc400, size: 16),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Short Authentication String (SAS) verifies the TLS certificate to prevent Man-in-the-Middle eavesdropping.',
-                      style: TextStyle(color: AppColors.zinc400, fontSize: 11),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.surfaceElevated,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border, width: 1),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.shield_rounded,
+                  color: p.textSecondary,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Verifies your PC TLS certificate to protect against local network interception.',
+                    style: TextStyle(
+                      color: p.textSecondary,
+                      fontSize: 12.5,
+                      height: 1.35,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
 
-            const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
-            // Action Buttons
-            Row(
-              children: [
-                Expanded(
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 46,
                   child: OutlinedButton(
                     onPressed: () {
                       HapticEngine.light();
                       Navigator.of(context).pop();
                       onDeclined();
                     },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.zinc400,
-                      side: const BorderSide(color: AppColors.zinc700),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text('No / Decline'),
+                    child: const Text('Decline'),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 46,
                   child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: p.success,
+                      foregroundColor:
+                          p.isDark ? const Color(0xFF052E16) : Colors.white,
+                    ),
                     onPressed: () {
                       HapticEngine.success();
                       Navigator.of(context).pop();
                       onConfirmed(fingerprint);
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.neonEmerald,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
                     child: const Text(
-                      'Yes, It Matches',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      'It Matches',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

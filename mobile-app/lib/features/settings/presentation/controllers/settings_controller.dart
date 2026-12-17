@@ -1,7 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../app.dart';
+import '../../../../core/network/websocket_client.dart';
 import '../../../../core/security/token_storage.dart';
 import '../../../../core/utils/haptic_engine.dart';
+import '../../../../core/utils/screen_awake_service.dart';
 
 class SettingsState {
   final bool autoReconnect;
@@ -11,6 +15,7 @@ class SettingsState {
   final bool biometricLock;
   final int streamFps;
   final String accentTheme;
+  final String themeMode;
   final String deviceName;
 
   const SettingsState({
@@ -21,8 +26,22 @@ class SettingsState {
     this.biometricLock = false,
     this.streamFps = 2,
     this.accentTheme = 'cyan',
+    this.themeMode = 'dark',
     this.deviceName = 'My Phone',
   });
+
+  /// Convenience mapper from string `themeMode` ('system', 'dark', 'light') to Flutter [ThemeMode].
+  ThemeMode get flutterThemeMode {
+    switch (themeMode) {
+      case 'light':
+        return ThemeMode.light;
+      case 'system':
+        return ThemeMode.system;
+      case 'dark':
+      default:
+        return ThemeMode.dark;
+    }
+  }
 
   SettingsState copyWith({
     bool? autoReconnect,
@@ -32,6 +51,7 @@ class SettingsState {
     bool? biometricLock,
     int? streamFps,
     String? accentTheme,
+    String? themeMode,
     String? deviceName,
   }) {
     return SettingsState(
@@ -42,17 +62,28 @@ class SettingsState {
       biometricLock: biometricLock ?? this.biometricLock,
       streamFps: streamFps ?? this.streamFps,
       accentTheme: accentTheme ?? this.accentTheme,
+      themeMode: themeMode ?? this.themeMode,
       deviceName: deviceName ?? this.deviceName,
     );
   }
 }
 
 class SettingsController extends StateNotifier<SettingsState> {
-  final TokenStorage _tokenStorage = TokenStorage();
+  final TokenStorage _tokenStorage;
+  final WebSocketClient? _wsClient;
+  late final Future<void> _initFuture;
 
-  SettingsController() : super(const SettingsState()) {
-    _loadSettings();
+  SettingsController({
+    TokenStorage? tokenStorage,
+    WebSocketClient? wsClient,
+  })  : _tokenStorage = tokenStorage ?? TokenStorage(),
+        _wsClient = wsClient,
+        super(const SettingsState()) {
+    _initFuture = _loadSettings();
   }
+
+  /// Completes once initial persisted settings have been loaded and applied.
+  Future<void> get initialized => _initFuture;
 
   static const _keyAutoReconnect = 'setting_auto_reconnect';
   static const _keyKeepAwake = 'setting_keep_awake';
@@ -61,26 +92,65 @@ class SettingsController extends StateNotifier<SettingsState> {
   static const _keyBiometric = 'setting_biometric_lock';
   static const _keyStreamFps = 'setting_stream_fps';
   static const _keyAccentTheme = 'setting_accent_theme';
+  static const _keyThemeMode = 'setting_theme_mode';
+
+  static const _validThemeModes = {'system', 'dark', 'light'};
+  static const _validHapticIntensities = {'off', 'light', 'medium', 'heavy'};
+
+  static String _normalizeThemeMode(String mode) {
+    final normalized = mode.toLowerCase().trim();
+    return _validThemeModes.contains(normalized) ? normalized : 'dark';
+  }
+
+  static String _normalizeHapticIntensity(String intensity) {
+    final normalized = intensity.toLowerCase().trim();
+    return _validHapticIntensities.contains(normalized) ? normalized : 'medium';
+  }
 
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedDeviceName = await _tokenStorage.getCustomDeviceName();
+      String savedDeviceName = 'My Phone';
+      try {
+        final name = await _tokenStorage.getCustomDeviceName();
+        if (name.trim().isNotEmpty) {
+          savedDeviceName = name.trim();
+        }
+      } catch (_) {}
+
+      final autoReconnect = prefs.getBool(_keyAutoReconnect) ?? true;
+      final keepScreenAwake = prefs.getBool(_keyKeepAwake) ?? false;
+      final hapticIntensity =
+          _normalizeHapticIntensity(prefs.getString(_keyHaptic) ?? 'medium');
+      final autoLockTimeoutSec = prefs.getInt(_keyAutoLockTimeout) ?? 10;
+      final biometricLock = prefs.getBool(_keyBiometric) ?? false;
+      final streamFps = prefs.getInt(_keyStreamFps) ?? 2;
+      final accentTheme = prefs.getString(_keyAccentTheme) ?? 'cyan';
+      final themeMode =
+          _normalizeThemeMode(prefs.getString(_keyThemeMode) ?? 'dark');
+
+      if (!mounted) return;
       state = SettingsState(
-        autoReconnect: prefs.getBool(_keyAutoReconnect) ?? true,
-        keepScreenAwake: prefs.getBool(_keyKeepAwake) ?? false,
-        hapticIntensity: prefs.getString(_keyHaptic) ?? 'medium',
-        autoLockTimeoutSec: prefs.getInt(_keyAutoLockTimeout) ?? 10,
-        biometricLock: prefs.getBool(_keyBiometric) ?? false,
-        streamFps: prefs.getInt(_keyStreamFps) ?? 2,
-        accentTheme: prefs.getString(_keyAccentTheme) ?? 'cyan',
-        deviceName: savedDeviceName ?? 'My Phone',
+        autoReconnect: autoReconnect,
+        keepScreenAwake: keepScreenAwake,
+        hapticIntensity: hapticIntensity,
+        autoLockTimeoutSec: autoLockTimeoutSec,
+        biometricLock: biometricLock,
+        streamFps: streamFps,
+        accentTheme: accentTheme,
+        themeMode: themeMode,
+        deviceName: savedDeviceName,
       );
+
+      HapticEngine.setIntensity(hapticIntensity);
+      _wsClient?.setAutoReconnect(autoReconnect);
+      await ScreenAwakeService.setKeepScreenOn(keepScreenAwake);
     } catch (_) {}
   }
 
   Future<void> setAutoReconnect(bool value) async {
     state = state.copyWith(autoReconnect: value);
+    _wsClient?.setAutoReconnect(value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyAutoReconnect, value);
     HapticEngine.selection();
@@ -88,15 +158,18 @@ class SettingsController extends StateNotifier<SettingsState> {
 
   Future<void> setKeepScreenAwake(bool value) async {
     state = state.copyWith(keepScreenAwake: value);
+    await ScreenAwakeService.setKeepScreenOn(value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyKeepAwake, value);
     HapticEngine.selection();
   }
 
   Future<void> setHapticIntensity(String intensity) async {
-    state = state.copyWith(hapticIntensity: intensity);
+    final normalized = _normalizeHapticIntensity(intensity);
+    state = state.copyWith(hapticIntensity: normalized);
+    HapticEngine.setIntensity(normalized);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyHaptic, intensity);
+    await prefs.setString(_keyHaptic, normalized);
     HapticEngine.medium();
   }
 
@@ -128,6 +201,14 @@ class SettingsController extends StateNotifier<SettingsState> {
     HapticEngine.selection();
   }
 
+  Future<void> setThemeMode(String mode) async {
+    final normalized = _normalizeThemeMode(mode);
+    state = state.copyWith(themeMode: normalized);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyThemeMode, normalized);
+    HapticEngine.selection();
+  }
+
   Future<void> setDeviceName(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
@@ -139,5 +220,10 @@ class SettingsController extends StateNotifier<SettingsState> {
 
 final settingsControllerProvider =
     StateNotifierProvider<SettingsController, SettingsState>((ref) {
-  return SettingsController();
+  final wsClient = ref.watch(webSocketClientProvider);
+  final tokenStorage = ref.watch(tokenStorageProvider);
+  return SettingsController(
+    tokenStorage: tokenStorage,
+    wsClient: wsClient,
+  );
 });

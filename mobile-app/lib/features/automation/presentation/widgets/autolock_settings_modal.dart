@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// Modal dialog configuring Dual-Layer Auto-Lock on departure.
+/// Adaptive cross-platform bottom sheet for Dual-Layer Departure Auto-Lock.
 class AutoLockSettingsModal extends StatefulWidget {
   final bool isArmed;
   final ValueChanged<bool> onToggle;
@@ -13,12 +14,21 @@ class AutoLockSettingsModal extends StatefulWidget {
     required this.onToggle,
   });
 
-  static Future<void> show(BuildContext context,
-      {required bool isArmed, required ValueChanged<bool> onToggle}) {
-    return showDialog(
+  static Future<void> show(
+    BuildContext context, {
+    required bool isArmed,
+    required ValueChanged<bool> onToggle,
+  }) {
+    final p = context.palette;
+    return showModalBottomSheet(
       context: context,
-      builder: (ctx) =>
-          AutoLockSettingsModal(isArmed: isArmed, onToggle: onToggle),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: p.isDark ? 0.65 : 0.42),
+      builder: (ctx) => AutoLockSettingsModal(
+        isArmed: isArmed,
+        onToggle: onToggle,
+      ),
     );
   }
 
@@ -37,163 +47,202 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: AppColors.zinc900,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.zinc800, width: 1.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(22.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+    final p = context.palette;
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
+
+    return AppSheetContainer(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPadding + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            children: [
+              AppIconBadge(
+                icon: _armed ? Icons.security_rounded : Icons.shield_outlined,
+                color: _armed ? p.danger : p.accent,
+                size: 36,
+                iconSize: 19,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.neonCrimson.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.security_rounded,
-                          color: AppColors.neonCrimson, size: 22),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'Auto-Lock',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    Text(
+                      'Departure Auto-Lock',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: p.textPrimary,
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.35,
+                      ),
+                    ),
+                    Text(
+                      'Dual-layer workstation protection',
+                      style: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: 12.5,
                       ),
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon:
-                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
+              ),
+              AppIconButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Close',
+                fillColor: p.surfaceElevated,
+                iconColor: p.textSecondary,
+                iconSize: 18,
+                onTap: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 18),
+
+          // Primary Toggle Card
+          AppSurfaceCard(
+            color: p.surfaceElevated,
+            borderColor: _armed
+                ? p.danger.withValues(alpha: 0.45)
+                : p.border,
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _armed ? 'Auto-Lock Armed' : 'Auto-Lock Disarmed',
+                        style: TextStyle(
+                          color: _armed ? p.danger : p.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15.5,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Locks your PC automatically when leaving Wi-Fi or when connection drops.',
+                        style: TextStyle(
+                          color: p.textSecondary,
+                          fontSize: 12.5,
+                          height: 1.38,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Switch(
+                  value: _armed,
+                  activeTrackColor: p.danger,
+                  activeThumbColor: Colors.white,
+                  onChanged: (val) {
+                    HapticEngine.medium();
+                    setState(() => _armed = val);
+                    widget.onToggle(val);
+                  },
                 ),
               ],
             ),
+          ),
 
-            const SizedBox(height: 18),
+          const SizedBox(height: 14),
 
-            // Switch Tile
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.zinc950,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: _armed
-                      ? AppColors.neonCrimson.withValues(alpha: 0.4)
-                      : AppColors.zinc800,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _armed ? 'Auto-Lock ARMED' : 'Auto-Lock Disarmed',
-                          style: TextStyle(
-                            color: _armed
-                                ? AppColors.neonCrimson
-                                : AppColors.textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Locks PC when you leave Wi-Fi or connection drops',
-                          style:
-                              TextStyle(color: AppColors.zinc400, fontSize: 12),
-                        ),
-                      ],
+          // How It Works & Timeout Summary Card
+          AppSurfaceCard(
+            color: p.surfaceElevated,
+            radius: 16,
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.verified_user_rounded,
+                      color: p.success,
+                      size: 17,
                     ),
-                  ),
-                  Switch(
-                    value: _armed,
-                    activeThumbColor: AppColors.neonCrimson,
-                    onChanged: (val) {
-                      HapticEngine.medium();
-                      setState(() => _armed = val);
-                      widget.onToggle(val);
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Explanatory Info Card
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.zinc900,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.zinc800),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '🛡️ Dual-Layer Protection Mechanism:',
-                    style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13),
-                  ),
-                  SizedBox(height: 6),
-                  Text(
-                    '• Layer 1 (Client): Immediately sends a lock command when your phone disconnects from the Wi-Fi network.',
-                    style: TextStyle(
-                        color: AppColors.zinc400, fontSize: 12, height: 1.35),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    '• Layer 2 (Host Watchdog): If phone turns off or signal drops instantly, PC automatically locks after 10s without heartbeat.',
-                    style: TextStyle(
-                        color: AppColors.zinc400, fontSize: 12, height: 1.35),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: double.infinity,
-              height: 46,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.zinc800,
-                  foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    const SizedBox(width: 8),
+                    Text(
+                      'How Dual-Layer Protection Works',
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ],
                 ),
-                child: const Text('Close',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
+                const SizedBox(height: 12),
+                const _ProtectionLayerItem(
+                  title: 'Layer 1 • Network Departure',
+                  detail:
+                      'Immediately sends a lock command when your phone disconnects from your local Wi-Fi.',
+                ),
+                const SizedBox(height: 10),
+                const _ProtectionLayerItem(
+                  title: 'Layer 2 • Host Watchdog Timeout',
+                  detail:
+                      'If your phone powers off or loses signal abruptly, the PC agent automatically locks after the configured watchdog timeout (adjustable in Settings).',
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          const SizedBox(height: 20),
+
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _ProtectionLayerItem extends StatelessWidget {
+  final String title;
+  final String detail;
+
+  const _ProtectionLayerItem({required this.title, required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: p.textPrimary,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          detail,
+          style: TextStyle(
+            color: p.textSecondary,
+            fontSize: 12,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }

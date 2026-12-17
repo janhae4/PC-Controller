@@ -16,48 +16,31 @@ permissions:
 
 jobs:
   build-desktop:
-    name: 💻 Build Desktop (Windows)
+    name: 💻 Build Desktop Setup (Windows Native)
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
         with:
-          node-version: 20
+          dotnet-version: '8.0.x'
 
-      - name: Setup PNPM
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
-      - name: Install Desktop Dependencies
-        working-directory: desktop-app
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Build and Package Desktop App
+      - name: Build & Package Windows Setup Installer
         working-directory: desktop-app
         shell: pwsh
         run: |
           $tag = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}' } else { '${{ github.event.inputs.version }}' }
-          if (-not $tag) { $tag = "v1.0.0" }
+          if (-not $tag) { $tag = "v2.0.0" }
           $cleanVer = $tag.TrimStart('v')
-          npm version $cleanVer --no-git-tag-version
-          pnpm run package:app
+          .\scripts\build-setup.ps1 -Version $cleanVer
 
-      - name: Archive Desktop Release (ZIP)
-        shell: pwsh
-        run: |
-          $tag = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}' } else { '${{ github.event.inputs.version }}' }
-          if (-not $tag) { $tag = "v1.0.0" }
-          Compress-Archive -Path "desktop-app/release/win-unpacked/*" -DestinationPath "PC-Controller-Windows-$tag.zip"
-
-      - name: Upload Desktop Artifact
+      - name: Upload Desktop Setup Artifact
         uses: actions/upload-artifact@v4
         with:
           name: desktop-release
-          path: PC-Controller-Windows-*.zip
+          path: desktop-app/release/PC-Controller-Setup-*.exe
 
   build-mobile:
     name: 📱 Build Mobile (Android APK)
@@ -147,7 +130,7 @@ jobs:
           prerelease: false
           generate_release_notes: true
           files: |
-            PC-Controller-Windows-*.zip
+            PC-Controller-Setup-*.exe
             PC-Controller-Mobile.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

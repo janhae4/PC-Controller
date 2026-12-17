@@ -1,10 +1,11 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/update_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
+/// Adaptive floating update pill with clean changelog modal bottom sheet.
 class UpdateBannerWidget extends ConsumerStatefulWidget {
   final MobileUpdateInfo updateInfo;
 
@@ -22,109 +23,85 @@ class _UpdateBannerWidgetState extends ConsumerState<UpdateBannerWidget> {
   double _progress = 0.0;
 
   void _showChangelogModal(BuildContext context) {
-    showCupertinoModalPopup(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        decoration: const BoxDecoration(
-          color: AppColors.zinc900,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: AppColors.zinc800, width: 1),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = ctx.palette;
+        return AppSheetContainer(
+          padding: EdgeInsets.fromLTRB(
+            22,
+            10,
+            22,
+            MediaQuery.of(ctx).padding.bottom + 24,
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.zinc700,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.neonCyan.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AppIconBadge(
+                    icon: Icons.auto_awesome_rounded,
+                    color: p.accent,
+                    size: 38,
+                    iconSize: 20,
                   ),
-                  child: const Icon(
-                    Icons.auto_awesome_rounded,
-                    color: AppColors.neonCyan,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "What's New",
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "What's New",
+                          style: TextStyle(
+                            color: p.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.35,
+                          ),
+                        ),
+                        Text(
+                          'Version ${widget.updateInfo.latestVersion}',
+                          style: TextStyle(
+                            color: p.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      'Version ${widget.updateInfo.latestVersion}',
-                      style: const TextStyle(
-                        color: AppColors.zinc400,
-                        fontSize: 12,
-                      ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280),
+                child: SingleChildScrollView(
+                  child: Text(
+                    widget.updateInfo.releaseNotes.isNotEmpty
+                        ? widget.updateInfo.releaseNotes
+                        : 'Performance improvements and stability fixes.',
+                    style: TextStyle(
+                      color: p.textPrimary,
+                      fontSize: 14,
+                      height: 1.5,
                     ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                child: Text(
-                  widget.updateInfo.releaseNotes.isNotEmpty
-                      ? widget.updateInfo.releaseNotes
-                      : 'Performance improvements and bug fixes.',
-                  style: const TextStyle(
-                    color: AppColors.zinc300,
-                    fontSize: 13,
-                    height: 1.5,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(ctx),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neonCyan,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'Got it',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Continue'),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -157,16 +134,12 @@ class _UpdateBannerWidgetState extends ConsumerState<UpdateBannerWidget> {
     if (success) {
       _showChangelogModal(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Update failed or cancelled',
-            style: TextStyle(fontSize: 12),
-          ),
-          backgroundColor: AppColors.neonCrimson,
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2),
-        ),
+      final p = context.palette;
+      showAppToast(
+        context,
+        'Update failed or cancelled',
+        accentColor: p.danger,
+        icon: Icons.error_outline_rounded,
       );
     }
   }
@@ -177,82 +150,77 @@ class _UpdateBannerWidgetState extends ConsumerState<UpdateBannerWidget> {
       return const SizedBox.shrink();
     }
 
+    final p = context.palette;
     final info = widget.updateInfo;
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: _isDownloading ? null : _handleDownloadAndInstall,
-            borderRadius: BorderRadius.circular(20),
-            splashColor: AppColors.neonCyan.withValues(alpha: 0.1),
-            highlightColor: Colors.transparent,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.zinc900.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: _isDownloading
-                      ? AppColors.neonCyan
-                      : AppColors.neonCyan.withValues(alpha: 0.3),
-                  width: 1,
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: _isDownloading ? p.accent : p.border,
+          width: 1,
+        ),
+        boxShadow: !p.isDark
+            ? [
+                BoxShadow(
+                  color: p.shadow,
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.neonCyan.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+              ]
+            : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isDownloading ? null : _handleDownloadAndInstall,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: _isDownloading
+                      ? CircularProgressIndicator(
+                          value: _progress > 0 ? _progress : null,
+                          strokeWidth: 2,
+                          color: p.accent,
+                          backgroundColor: p.border,
+                        )
+                      : Icon(
+                          Icons.system_update_rounded,
+                          color: p.accent,
+                          size: 17,
+                        ),
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  _isDownloading
+                      ? '${(_progress * 100).toInt()}%'
+                      : 'Update v${info.latestVersion}',
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabularFigures,
                   ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: _isDownloading
-                        ? CircularProgressIndicator(
-                            value: _progress > 0 ? _progress : null,
-                            strokeWidth: 2,
-                            color: AppColors.neonCyan,
-                            backgroundColor: AppColors.zinc800,
-                          )
-                        : const Icon(
-                            Icons.arrow_circle_up_rounded,
-                            color: AppColors.neonCyan,
-                            size: 16,
-                          ),
-                  ),
+                ),
+                if (info.isLocalPcDownload && !_isDownloading) ...[
                   const SizedBox(width: 6),
-                  Text(
-                    _isDownloading
-                        ? '${(_progress * 100).toInt()}%'
-                        : 'v${info.latestVersion}',
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: p.success,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  if (info.isLocalPcDownload && !_isDownloading) ...[
-                    const SizedBox(width: 5),
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: const BoxDecoration(
-                        color: AppColors.neonEmerald,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),

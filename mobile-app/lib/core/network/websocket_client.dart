@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../security/spake2p.dart';
@@ -50,6 +49,7 @@ class WebSocketClient {
   final _telemetryController = StreamController<SystemStats>.broadcast();
   final _responsesController = StreamController<MessageEnvelope>.broadcast();
   final _kickedController = StreamController<String>.broadcast();
+  final _serverErrorController = StreamController<String>.broadcast();
 
   // Pending Completers for request-response pairing (by correlation ID or auth action)
   final Map<String, Completer<MessageEnvelope>> _pendingRequests = {};
@@ -63,9 +63,11 @@ class WebSocketClient {
   Stream<SystemStats> get telemetryStream => _telemetryController.stream;
   Stream<MessageEnvelope> get responsesStream => _responsesController.stream;
   Stream<String> get kickedStream => _kickedController.stream;
+  Stream<String> get serverErrorStream => _serverErrorController.stream;
 
   WsConnectionState get state => _state;
   bool get isAuthenticated => _state == WsConnectionState.authenticated;
+  bool get autoReconnect => _shouldReconnect;
   String? get currentHost => _host;
   int? get currentPort => _port;
   String? get currentToken => _token;
@@ -76,6 +78,16 @@ class WebSocketClient {
     if (_state != newState) {
       _state = newState;
       _stateController.add(_state);
+    }
+  }
+
+  /// Dynamically enables or disables auto-reconnect behavior on this client.
+  /// Cancels any pending reconnect timer when disabled.
+  void setAutoReconnect(bool enabled) {
+    _shouldReconnect = enabled;
+    if (!enabled) {
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
     }
   }
 
@@ -214,12 +226,50 @@ class WebSocketClient {
         return;
       }
 
-      // 4. Broadcast general ACK / ERROR
+      // 4. Surface server ERROR envelopes (e.g. ERR_PERMISSION_DENIED, ERR_CMD_NOT_SUPPORTED)
+      if (envelope.isError) {
+        final errorMessage = _formatServerErrorMessage(envelope);
+        if (!_serverErrorController.isClosed) {
+          _serverErrorController.add(errorMessage);
+        }
+      }
+
+      // 5. Broadcast general ACK / ERROR
       _responsesController.add(envelope);
     } catch (e) {
       // Ignore malformed payloads
     }
   }
+
+  String _formatServerErrorMessage(MessageEnvelope envelope) {
+    final code = envelope.payload['code'] as String?;
+    final rawMessage = (envelope.payload['message'] as String?)?.trim();
+
+    if (rawMessage != null && rawMessage.isNotEmpty) {
+      return rawMessage;
+    }
+
+    switch (code) {
+      case ErrorCodes.permissionDenied:
+        return 'Permission denied by PC host for this action.';
+      case ErrorCodes.cmdNotSupported:
+        return 'Command "${envelope.action}" is not supported by this PC host.';
+      case ErrorCodes.rateLimited:
+        return 'Too many requests. Please slow down.';
+      case ErrorCodes.authRequired:
+        return 'Authentication required. Please reconnect to PC.';
+      case ErrorCodes.execFailed:
+        return 'PC failed to execute "${envelope.action}".';
+      case ErrorCodes.badRequest:
+        return 'Invalid command request sent to PC.';
+      default:
+        return 'PC returned an error${code != null ? ' ($code)' : ''}.';
+    }
+  }
+
+  /// Exposes incoming raw WebSocket payload processing for deterministic unit tests.
+  @visibleForTesting
+  void handleIncomingMessage(dynamic data) => _onMessageReceived(data);
 
   /// Sends a zero-knowledge SPAKE2+ or in-band PIN pairing request over the active WebSocket.
   Future<AuthResult> pair(
@@ -564,5 +614,6 @@ class WebSocketClient {
     _telemetryController.close();
     _responsesController.close();
     _kickedController.close();
+    _serverErrorController.close();
   }
 }

@@ -1,0 +1,84 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>PcController.WinUI</RootNamespace>
+    <AssemblyName>PCController</AssemblyName>
+    <Product>PC Controller</Product>
+    <Company>PC Controller</Company>
+    <Authors>PC Controller</Authors>
+    <Description>PC Controller — Wireless Stream Deck &amp; Remote Control Suite</Description>
+    <Copyright>MIT License</Copyright>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <!-- Low-RAM Workstation GC tuning for thin on-demand WinUI 3 client -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+    <GCConserveMemory>9</GCConserveMemory>
+    <!-- Suppress XAML PRI warning for unpackaged apps -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="PcController.Shared\PcController.Shared.csproj" />
+    <ProjectReference Include="PcController.Agent\PcController.Agent.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.241114003" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.22621.3233" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="PcController.Agent\**;PcController.Shared\**" />
+    <None Remove="PcController.Agent\**;PcController.Shared\**" />
+    <Content Remove="PcController.Agent\**;PcController.Shared\**" />
+    <Page Remove="PcController.Agent\**;PcController.Shared\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+    <Content Include="Assets\icon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\tray.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!-- Bundle PCController.Agent side-by-side with PCController.exe in one folder -->
+  <Target Name="CopyAgentSideBySide" AfterTargets="Build">
+    <PropertyGroup>
+      <AgentOutDirPlatform>PcController.Agent\bin\$(Platform)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</AgentOutDirPlatform>
+      <AgentOutDirDefault>PcController.Agent\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</AgentOutDirDefault>
+      <AgentOutDir Condition="Exists('$(AgentOutDirPlatform)PCController.Agent.exe')">$(AgentOutDirPlatform)</AgentOutDir>
+      <AgentOutDir Condition="'$(AgentOutDir)' == '' and Exists('$(AgentOutDirDefault)PCController.Agent.exe')">$(AgentOutDirDefault)</AgentOutDir>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(AgentOutDir)' != ''">
+      <AgentRuntimeFiles Include="$(AgentOutDir)PCController.Agent.*" />
+      <AgentRuntimeFiles Include="$(AgentOutDir)System.Drawing.Common.dll" />
+      <AgentRuntimeFiles Include="$(AgentOutDir)Microsoft.Win32.SystemEvents.dll" />
+      <AgentRuntimeFiles Include="$(AgentOutDir)System.Security.Cryptography.ProtectedData.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AgentRuntimeFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'$(AgentOutDir)' != ''" />
+  </Target>
+</Project>

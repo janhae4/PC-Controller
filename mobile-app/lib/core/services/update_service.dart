@@ -88,7 +88,9 @@ class MobileUpdateService {
             if (data is Map && data['mobile'] is Map) {
               final mobileData = data['mobile'] as Map;
               final remoteVer = (mobileData['version'] ?? '').toString();
-              final hasUpdate = isNewerVersion(remoteVer, currentVersion);
+              final apkAvailable = mobileData['apkAvailable'] == true;
+              final hasUpdate =
+                  apkAvailable && isNewerVersion(remoteVer, currentVersion);
               final downloadPath =
                   (mobileData['downloadUrl'] ?? '/download/mobile-app')
                       .toString();

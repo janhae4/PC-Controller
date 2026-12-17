@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/network/protocol_envelope.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// Comprehensive Media Controller with Live Track Info, Video Screen Preview, and YouTube/Spotify controls.
+/// Clean cross-platform Now Playing card with Material Rounded transport controls
+/// and adaptive Live Screen Preview toggle.
 class MediaControlCard extends StatelessWidget {
   final String activeApp;
   final MediaInfo? mediaInfo;
@@ -31,13 +33,14 @@ class MediaControlCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final hasMediaTitle = mediaInfo != null && mediaInfo!.title.isNotEmpty;
     final trackTitle = hasMediaTitle
         ? mediaInfo!.title
-        : (activeApp.isNotEmpty ? activeApp : 'No Media Active');
+        : (activeApp.isNotEmpty ? activeApp : 'Not Playing');
     final trackArtist = (mediaInfo != null && mediaInfo!.artist.isNotEmpty)
         ? mediaInfo!.artist
-        : 'Local PC Media';
+        : 'PC Media Control';
     final sourceApp = (mediaInfo != null && mediaInfo!.sourceApp.isNotEmpty)
         ? mediaInfo!.sourceApp
         : activeApp;
@@ -52,92 +55,54 @@ class MediaControlCard extends StatelessWidget {
     final isSpotify = sourceApp.toLowerCase().contains('spotify') ||
         trackTitle.toLowerCase().contains('spotify');
 
-    return Container(
+    final isPlaying = mediaInfo?.playbackStatus.toLowerCase() == 'playing';
+
+    final Color sourceColor =
+        isSpotify ? p.success : (isYouTube ? p.danger : p.indigo);
+
+    final IconData sourceIcon = isSpotify
+        ? Icons.graphic_eq_rounded
+        : (isYouTube ? Icons.smart_display_rounded : Icons.music_note_rounded);
+
+    return AppSurfaceCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.zinc900,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isSpotify
-              ? AppColors.neonEmerald.withValues(alpha: 0.4)
-              : (isYouTube
-                  ? AppColors.neonCrimson.withValues(alpha: 0.4)
-                  : AppColors.zinc800),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Live Track & Video Info Header
+          // Top Row: Source Badge + Track Info + Live Preview Pill Toggle
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              AppIconBadge(
+                icon: sourceIcon,
+                color: sourceColor,
+                size: 46,
+                iconSize: 22,
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: isSpotify
-                            ? AppColors.neonEmerald.withValues(alpha: 0.15)
-                            : (isYouTube
-                                ? AppColors.neonCrimson.withValues(alpha: 0.15)
-                                : AppColors.neonBlue.withValues(alpha: 0.15)),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        isSpotify
-                            ? Icons.music_note_rounded
-                            : (isYouTube
-                                ? Icons.smart_display_rounded
-                                : Icons.play_circle_fill_rounded),
-                        color: isSpotify
-                            ? AppColors.neonEmerald
-                            : (isYouTube
-                                ? AppColors.neonCrimson
-                                : AppColors.neonBlue),
-                        size: 20,
+                    Text(
+                      trackTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.25,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            trackTitle,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            trackArtist,
-                            style: TextStyle(
-                              color: isSpotify
-                                  ? AppColors.neonEmerald
-                                  : (isYouTube
-                                      ? AppColors.neonCrimson
-                                      : AppColors.zinc400),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                    const SizedBox(height: 2),
+                    Text(
+                      trackArtist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: 13,
+                        letterSpacing: -0.1,
                       ),
                     ),
                   ],
@@ -145,44 +110,83 @@ class MediaControlCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
 
-              // Live Video Preview Toggle Button
-              IconButton(
-                onPressed: () => onToggleLivePreview(!isLivePreviewEnabled),
-                tooltip: isLivePreviewEnabled
-                    ? 'Hide Live Video Preview'
-                    : 'Show Live Video Preview',
-                icon: Icon(
-                  isLivePreviewEnabled
-                      ? Icons.videocam_rounded
-                      : Icons.videocam_outlined,
+              // Live Screen Preview Pill Toggle
+              Tooltip(
+                message: isLivePreviewEnabled
+                    ? 'Hide Live Screen Preview'
+                    : 'Show Live Screen Preview',
+                child: Material(
                   color: isLivePreviewEnabled
-                      ? AppColors.neonEmerald
-                      : AppColors.zinc500,
-                  size: 22,
-                ),
-                style: IconButton.styleFrom(
-                  backgroundColor: isLivePreviewEnabled
-                      ? AppColors.neonEmerald.withValues(alpha: 0.15)
-                      : AppColors.zinc950,
-                  side: BorderSide(
-                    color: isLivePreviewEnabled
-                        ? AppColors.neonEmerald.withValues(alpha: 0.4)
-                        : AppColors.zinc800,
+                      ? p.success.withValues(alpha: p.isDark ? 0.18 : 0.12)
+                      : p.surfaceElevated,
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: isLivePreviewEnabled
+                          ? p.success.withValues(alpha: 0.45)
+                          : p.border,
+                      width: 1,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      HapticEngine.selection();
+                      onToggleLivePreview(!isLivePreviewEnabled);
+                    },
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isLivePreviewEnabled
+                                ? Icons.visibility_rounded
+                                : Icons.visibility_outlined,
+                            size: 15,
+                            color: isLivePreviewEnabled
+                                ? p.success
+                                : p.textSecondary,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            isLivePreviewEnabled ? 'Live' : 'Preview',
+                            style: TextStyle(
+                              color: isLivePreviewEnabled
+                                  ? p.success
+                                  : p.textSecondary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ],
           ),
 
-          // 2. Embedded Video / Screen Live Preview Window
+          // Live PC Screen Preview Stream
           if (isLivePreviewEnabled) ...[
             const SizedBox(height: 14),
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: Container(
                 width: double.infinity,
-                height: 185,
-                color: Colors.black,
+                height: 184,
+                decoration: BoxDecoration(
+                  color: screenPreviewBase64 != null &&
+                          screenPreviewBase64!.isNotEmpty
+                      ? const Color(0xFF0F172A)
+                      : p.surfaceElevated,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border, width: 1),
+                ),
                 child: screenPreviewBase64 != null &&
                         screenPreviewBase64!.isNotEmpty
                     ? Stack(
@@ -194,31 +198,35 @@ class MediaControlCard extends StatelessWidget {
                             gaplessPlayback: true,
                           ),
                           Positioned(
-                            top: 8,
-                            right: 8,
+                            top: 10,
+                            right: 10,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                    color: AppColors.neonEmerald
-                                        .withValues(alpha: 0.6)),
+                                horizontal: 9,
+                                vertical: 4,
                               ),
-                              child: const Row(
+                              decoration: BoxDecoration(
+                                color: const Color(0xB80F172A),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   CircleAvatar(
-                                      radius: 3,
-                                      backgroundColor: AppColors.neonEmerald),
-                                  SizedBox(width: 5),
-                                  Text(
-                                    'LIVE PC PREVIEW',
+                                    radius: 3.5,
+                                    backgroundColor: p.success,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  const Text(
+                                    'LIVE',
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 0.5,
                                     ),
                                   ),
@@ -228,7 +236,7 @@ class MediaControlCard extends StatelessWidget {
                           ),
                         ],
                       )
-                    : const Center(
+                    : Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -236,13 +244,18 @@ class MediaControlCard extends StatelessWidget {
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppColors.neonEmerald),
+                                strokeWidth: 2.4,
+                                color: p.accent,
+                              ),
                             ),
-                            SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             Text(
-                              'Streaming PC Video Preview...',
+                              'Connecting live screen preview...',
                               style: TextStyle(
-                                  color: AppColors.zinc500, fontSize: 11),
+                                color: p.textSecondary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
@@ -251,142 +264,130 @@ class MediaControlCard extends StatelessWidget {
             ),
           ],
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
 
-          // 3. Main Playback Control Bar: [⏮️ Prev] [⏪ -5s] [⏯️ Play/Pause] [⏩ +5s] [⏭️ Next]
+          // Transport Bar: Prev, -10s, Play/Pause, +10s, Next
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // 1. Previous Track / Video
-              _MediaButton(
+              _TransportButton(
                 icon: Icons.skip_previous_rounded,
-                tooltip: 'Previous Track / Video (Shift+P)',
+                tooltip: 'Previous',
                 size: 24,
-                onTap: onPrev,
-              ),
-
-              // 2. Skip Backward 5s
-              _MediaButton(
-                icon: Icons.replay_5_rounded,
-                tooltip: 'Rewind 5 Seconds (Left Arrow / J)',
-                color: AppColors.neonBlue,
-                size: 26,
                 onTap: () {
                   HapticEngine.light();
-                  onSeek(-5);
+                  onPrev();
                 },
               ),
-
-              // 3. Play / Pause (Glowing Dynamic Neon Button)
-              GestureDetector(
+              _TransportButton(
+                icon: Icons.replay_10_rounded,
+                tooltip: 'Rewind 10 seconds',
+                size: 23,
                 onTap: () {
-                  HapticEngine.medium();
-                  onPlayPause();
+                  HapticEngine.light();
+                  onSeek(-10);
                 },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isSpotify
-                          ? [AppColors.neonEmerald, const Color(0xFF059669)]
-                          : (isYouTube
-                              ? [AppColors.neonCrimson, const Color(0xFFDC2626)]
-                              : [AppColors.neonBlue, const Color(0xFF2563EB)]),
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: (isSpotify
-                                ? AppColors.neonEmerald
-                                : (isYouTube
-                                    ? AppColors.neonCrimson
-                                    : AppColors.neonBlue))
-                            .withValues(alpha: 0.4),
-                        blurRadius: 14,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, anim) =>
-                          ScaleTransition(scale: anim, child: child),
-                      child: Icon(
-                        (mediaInfo?.playbackStatus.toLowerCase() == 'playing')
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        key: ValueKey<bool>(
-                            mediaInfo?.playbackStatus.toLowerCase() ==
-                                'playing'),
-                        color: Colors.white,
-                        size: 34,
+              ),
+              // Primary Play/Pause Button (high contrast in both Light & Dark)
+              Tooltip(
+                message: isPlaying ? 'Pause' : 'Play',
+                child: Material(
+                  color: p.accent,
+                  shape: const CircleBorder(),
+                  elevation: p.isDark ? 0 : 2,
+                  shadowColor: p.accent.withValues(alpha: 0.35),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      HapticEngine.medium();
+                      onPlayPause();
+                    },
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          transitionBuilder: (child, anim) =>
+                              ScaleTransition(scale: anim, child: child),
+                          child: Icon(
+                            isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            key: ValueKey<bool>(isPlaying),
+                            color: p.onAccent,
+                            size: 28,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-
-              // 4. Skip Forward 5s
-              _MediaButton(
-                icon: Icons.forward_5_rounded,
-                tooltip: 'Forward 5 Seconds (Right Arrow / L)',
-                color: AppColors.neonBlue,
-                size: 26,
+              _TransportButton(
+                icon: Icons.forward_10_rounded,
+                tooltip: 'Forward 10 seconds',
+                size: 23,
                 onTap: () {
                   HapticEngine.light();
-                  onSeek(5);
+                  onSeek(10);
                 },
               ),
-
-              // 5. Next Track / Video
-              _MediaButton(
+              _TransportButton(
                 icon: Icons.skip_next_rounded,
-                tooltip: 'Next Track / Video (Shift+N)',
+                tooltip: 'Next',
                 size: 24,
-                onTap: onNext,
+                onTap: () {
+                  HapticEngine.light();
+                  onNext();
+                },
               ),
             ],
           ),
-          const SizedBox(height: 12),
         ],
       ),
     );
   }
 }
 
-class _MediaButton extends StatelessWidget {
+class _TransportButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
-  final Color color;
   final double size;
   final VoidCallback onTap;
 
-  const _MediaButton({
+  const _TransportButton({
     required this.icon,
     required this.tooltip,
-    this.color = AppColors.textPrimary,
-    this.size = 22,
+    required this.size,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onTap,
-      tooltip: tooltip,
-      icon: Icon(icon, color: color, size: size),
-      padding: const EdgeInsets.all(8),
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      style: IconButton.styleFrom(
-        backgroundColor: AppColors.zinc950,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.zinc800),
+    final p = context.palette;
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: p.surfaceElevated,
+        shape: CircleBorder(
+          side: BorderSide(color: p.border, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              icon,
+              color: p.textPrimary,
+              size: size,
+            ),
+          ),
         ),
       ),
     );

@@ -8,6 +8,7 @@ import '../../../../core/network/wol_engine.dart';
 import '../../../../core/security/token_storage.dart';
 import '../../../../core/utils/debouncer.dart';
 import '../../../../core/utils/haptic_engine.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 
 class DashboardState {
   final SystemStats stats;
@@ -23,6 +24,8 @@ class DashboardState {
   final MediaInfo? mediaInfo;
   final String? screenPreviewBase64;
   final bool isLivePreviewEnabled;
+  final String? lastErrorMessage;
+  final DateTime? lastErrorTimestamp;
 
   const DashboardState({
     this.stats = const SystemStats(),
@@ -38,6 +41,8 @@ class DashboardState {
     this.mediaInfo,
     this.screenPreviewBase64,
     this.isLivePreviewEnabled = false,
+    this.lastErrorMessage,
+    this.lastErrorTimestamp,
   });
 
   DashboardState copyWith({
@@ -54,7 +59,10 @@ class DashboardState {
     MediaInfo? mediaInfo,
     String? screenPreviewBase64,
     bool? isLivePreviewEnabled,
+    String? lastErrorMessage,
+    DateTime? lastErrorTimestamp,
     bool clearPowerTimer = false,
+    bool clearError = false,
   }) {
     return DashboardState(
       stats: stats ?? this.stats,
@@ -71,6 +79,10 @@ class DashboardState {
       mediaInfo: mediaInfo ?? this.mediaInfo,
       screenPreviewBase64: screenPreviewBase64 ?? this.screenPreviewBase64,
       isLivePreviewEnabled: isLivePreviewEnabled ?? this.isLivePreviewEnabled,
+      lastErrorMessage:
+          clearError ? null : (lastErrorMessage ?? this.lastErrorMessage),
+      lastErrorTimestamp:
+          clearError ? null : (lastErrorTimestamp ?? this.lastErrorTimestamp),
     );
   }
 }
@@ -78,28 +90,41 @@ class DashboardState {
 class DashboardController extends StateNotifier<DashboardState> {
   final WebSocketClient _wsClient;
   final TokenStorage _tokenStorage;
+  final int Function() _getStreamFps;
+  final int Function() _getAutoLockTimeoutSec;
   final Debouncer _volumeDebouncer =
       Debouncer(duration: const Duration(milliseconds: 30));
   int _lastUserVolumeChangeTime = 0;
+  bool _autoLockUserOverridden = false;
   Timer? _countdownTimer;
   Timer? _screenPreviewTimer;
+  StreamSubscription<WsConnectionState>? _stateSub;
+  StreamSubscription<SystemStats>? _telemetrySub;
+  StreamSubscription<String>? _errorSub;
 
   DashboardController({
     required WebSocketClient wsClient,
     required TokenStorage tokenStorage,
+    int Function()? getStreamFps,
+    int Function()? getAutoLockTimeoutSec,
   })  : _wsClient = wsClient,
         _tokenStorage = tokenStorage,
+        _getStreamFps = getStreamFps ?? (() => 2),
+        _getAutoLockTimeoutSec = getAutoLockTimeoutSec ?? (() => 10),
         super(const DashboardState()) {
     _init();
   }
 
-  void _init() async {
-    final hostName = await _tokenStorage.getPairedHostName() ?? 'PC';
-    final isArmed = await _tokenStorage.isAutoLockArmed();
-    state = state.copyWith(hostName: hostName, isAutoLockArmed: isArmed);
+  /// Computes the active live preview frame interval from the configured stream FPS setting.
+  Duration get previewFrameDelay {
+    final fps = _getStreamFps().clamp(1, 10);
+    return Duration(milliseconds: (1000 / fps).round());
+  }
 
-    // Listen to connection state
-    _wsClient.stateStream.listen((connState) {
+  void _init() async {
+    // Subscribe synchronously before awaiting storage so no stream events are missed.
+    _stateSub = _wsClient.stateStream.listen((connState) {
+      if (!mounted) return;
       state = state.copyWith(connectionState: connState);
       if (connState == WsConnectionState.authenticated) {
         fetchAudioDevices();
@@ -108,7 +133,8 @@ class DashboardController extends StateNotifier<DashboardState> {
     });
 
     // Listen to real-time telemetry stream
-    _wsClient.telemetryStream.listen((stats) {
+    _telemetrySub = _wsClient.telemetryStream.listen((stats) {
+      if (!mounted) return;
       final now = DateTime.now().millisecondsSinceEpoch;
       final shouldUpdateVolume = (now - _lastUserVolumeChangeTime) > 1500;
 
@@ -121,8 +147,24 @@ class DashboardController extends StateNotifier<DashboardState> {
       );
     });
 
+    // Listen to server ERROR envelopes (e.g., ERR_PERMISSION_DENIED, ERR_CMD_NOT_SUPPORTED)
+    _errorSub = _wsClient.serverErrorStream.listen((message) {
+      if (!mounted) return;
+      final now = DateTime.now();
+      final ts = (state.lastErrorTimestamp != null &&
+              !now.isAfter(state.lastErrorTimestamp!))
+          ? state.lastErrorTimestamp!.add(const Duration(microseconds: 1))
+          : now;
+      HapticEngine.heavy();
+      state = state.copyWith(
+        lastErrorMessage: message,
+        lastErrorTimestamp: ts,
+      );
+    });
+
     // Start local 1-second countdown ticker for active power timer
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
       if (state.scheduledPower != null && state.scheduledPower!.isActive) {
         final remaining = state.scheduledPower!.remainingSeconds - 1;
         if (remaining <= 0) {
@@ -142,6 +184,20 @@ class DashboardController extends StateNotifier<DashboardState> {
         }
       }
     });
+
+    final hostName = await _tokenStorage.getPairedHostName() ?? 'PC';
+    final isArmed = await _tokenStorage.isAutoLockArmed();
+    if (!mounted) return;
+    state = state.copyWith(
+      hostName: hostName,
+      isAutoLockArmed:
+          _autoLockUserOverridden ? state.isAutoLockArmed : isArmed,
+    );
+  }
+
+  /// Clears the last surfaced server error from state.
+  void clearLastError() {
+    state = state.copyWith(clearError: true);
   }
 
   bool _isFetchingPreview = false;
@@ -161,12 +217,14 @@ class DashboardController extends StateNotifier<DashboardState> {
   }
 
   void _startAdaptivePreviewLoop() {
-    if (!state.isLivePreviewEnabled || !_wsClient.isAuthenticated) return;
+    if (!mounted || !state.isLivePreviewEnabled || !_wsClient.isAuthenticated) {
+      return;
+    }
 
     fetchScreenPreview().then((_) {
       // Client-paced: Only schedule next frame AFTER previous frame has arrived and rendered
-      if (state.isLivePreviewEnabled && _wsClient.isAuthenticated) {
-        _screenPreviewTimer = Timer(const Duration(milliseconds: 500), () {
+      if (mounted && state.isLivePreviewEnabled && _wsClient.isAuthenticated) {
+        _screenPreviewTimer = Timer(previewFrameDelay, () {
           _startAdaptivePreviewLoop();
         });
       }
@@ -180,6 +238,7 @@ class DashboardController extends StateNotifier<DashboardState> {
     try {
       final env = MessageEnvelope.getScreenPreview();
       final res = await _wsClient.sendRequest(env);
+      if (!mounted) return;
       if (res != null && res.isAck) {
         final payload = res.payload;
         final dynamic rawData = payload['data'] ?? payload;
@@ -446,12 +505,28 @@ class DashboardController extends StateNotifier<DashboardState> {
     _wsClient.send(env);
   }
 
-  Future<void> toggleAutoLock(bool enabled) async {
+  Future<void> toggleAutoLock(bool enabled, {int? timeoutSec}) async {
+    _autoLockUserOverridden = true;
     HapticEngine.medium();
     state = state.copyWith(isAutoLockArmed: enabled);
     await _tokenStorage.setAutoLockArmed(enabled);
 
-    final env = MessageEnvelope.armAutoLock(enabled: enabled, timeoutSec: 10);
+    final effectiveTimeout = (timeoutSec ?? _getAutoLockTimeoutSec()).clamp(1, 3600);
+    final env = MessageEnvelope.armAutoLock(
+      enabled: enabled,
+      timeoutSec: effectiveTimeout,
+    );
+    _wsClient.send(env);
+  }
+
+  /// Syncs an updated auto-lock timeout to the PC host if auto-lock is currently armed.
+  Future<void> syncAutoLockTimeout(int timeoutSec) async {
+    if (!state.isAutoLockArmed) return;
+    final effectiveTimeout = timeoutSec.clamp(1, 3600);
+    final env = MessageEnvelope.armAutoLock(
+      enabled: true,
+      timeoutSec: effectiveTimeout,
+    );
     _wsClient.send(env);
   }
 
@@ -505,8 +580,12 @@ class DashboardController extends StateNotifier<DashboardState> {
 
   @override
   void dispose() {
+    _stateSub?.cancel();
+    _telemetrySub?.cancel();
+    _errorSub?.cancel();
     _countdownTimer?.cancel();
     _screenPreviewTimer?.cancel();
+    _volumeDebouncer.cancel();
     super.dispose();
   }
 }
@@ -516,8 +595,23 @@ final dashboardControllerProvider =
   final wsClient = ref.watch(webSocketClientProvider);
   final storage = ref.watch(tokenStorageProvider);
 
-  return DashboardController(
+  final controller = DashboardController(
     wsClient: wsClient,
     tokenStorage: storage,
+    getStreamFps: () => ref.read(settingsControllerProvider).streamFps,
+    getAutoLockTimeoutSec: () =>
+        ref.read(settingsControllerProvider).autoLockTimeoutSec,
   );
+
+  // If auto-lock is already armed and user changes the timeout in Settings, sync immediately with PC.
+  ref.listen<int>(
+    settingsControllerProvider.select((s) => s.autoLockTimeoutSec),
+    (prev, next) {
+      if (prev != null && prev != next) {
+        controller.syncAutoLockTimeout(next);
+      }
+    },
+  );
+
+  return controller;
 });

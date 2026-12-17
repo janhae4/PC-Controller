@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 
+/// Tactile rounded 16px action tile for Virtual Stream Deck macros
+/// with Material ripple feedback and subtle press scale.
 class DeckTile extends StatefulWidget {
   final String title;
   final String? subtitle;
@@ -28,65 +31,69 @@ class _DeckTileState extends State<DeckTile> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) {
-        setState(() => _isPressed = false);
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _isPressed = false),
-      child: AnimatedScale(
-        scale: _isPressed ? 0.94 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.zinc900,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: _isPressed ? widget.accentColor : AppColors.zinc800,
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: widget.accentColor
-                    .withValues(alpha: _isPressed ? 0.35 : 0.08),
-                blurRadius: _isPressed ? 18 : 10,
-                spreadRadius: _isPressed ? 2 : 0,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Icon Circle with Neon Glow
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: widget.accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: widget.accentColor.withValues(alpha: 0.3)),
-                ),
-                child: Icon(
-                  widget.icon,
-                  color: widget.accentColor,
-                  size: 14,
-                ),
-              ),
+    final p = context.palette;
 
-              Text(
-                widget.title,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.2,
+    return AnimatedScale(
+      scale: _isPressed ? 0.97 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOutCubic,
+      child: AppSurfaceCard(
+        radius: 16,
+        borderColor: _isPressed
+            ? widget.accentColor.withValues(alpha: 0.45)
+            : p.border,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: (pressed) {
+            if (_isPressed != pressed) {
+              setState(() => _isPressed = pressed);
+            }
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            child: Row(
+              children: [
+                AppIconBadge(
+                  icon: widget.icon,
+                  color: widget.accentColor,
+                  size: 36,
+                  iconSize: 19,
                 ),
-              ),
-            ],
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: p.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      if (widget.subtitle != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          widget.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.textSecondary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

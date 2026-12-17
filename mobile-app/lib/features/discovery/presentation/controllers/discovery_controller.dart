@@ -9,6 +9,7 @@ import '../../../../core/network/websocket_client.dart';
 import '../../../../core/network/wol_engine.dart';
 import '../../../../core/security/token_storage.dart';
 import '../../../../core/utils/haptic_engine.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 
 class DiscoveryState {
   final List<DiscoveredDevice> devices;
@@ -71,15 +72,18 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
   final MdnsScanner _scanner;
   final WebSocketClient _wsClient;
   final TokenStorage _tokenStorage;
+  final bool Function() _getAutoReconnect;
   Timer? _scanTimeoutTimer;
 
   DiscoveryController({
     required MdnsScanner scanner,
     required WebSocketClient wsClient,
     required TokenStorage tokenStorage,
+    bool Function()? getAutoReconnect,
   })  : _scanner = scanner,
         _wsClient = wsClient,
         _tokenStorage = tokenStorage,
+        _getAutoReconnect = getAutoReconnect ?? (() => true),
         super(const DiscoveryState()) {
     _init();
   }
@@ -200,6 +204,7 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         port: port,
         token: token,
         fingerprint: fingerprint,
+        autoReconnect: _getAutoReconnect(),
       );
 
       // 2. If token was provided, authenticate
@@ -289,6 +294,9 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
       debugPrint('Pairing result: success=${result.success}, message=${result.message}, token=${result.token}');
 
       if (result.success && result.token != null) {
+        // Apply user's auto-reconnect preference now that pairing succeeded
+        _wsClient.setAutoReconnect(_getAutoReconnect());
+
         // 3. Persist credentials, TLS fingerprint, and MAC address
         final activeFp = _wsClient.currentFingerprint ?? device.fingerprint;
         final macToSave = result.mac ?? device.mac ?? state.lastPairedMac;
@@ -497,5 +505,6 @@ final discoveryControllerProvider =
     scanner: scanner,
     wsClient: wsClient,
     tokenStorage: storage,
+    getAutoReconnect: () => ref.read(settingsControllerProvider).autoReconnect,
   );
 });

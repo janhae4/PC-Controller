@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/protocol_envelope.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// Live Countdown Progress Card for Active Power Timers with Stepped Default Spots.
+/// Adaptive Power Timer countdown banner with tabular readout, +5m extend, and Cancel actions.
 class PowerTimerProgressCard extends StatelessWidget {
   final ScheduledPowerState scheduledPower;
   final VoidCallback onCancel;
@@ -16,23 +17,23 @@ class PowerTimerProgressCard extends StatelessWidget {
     required this.onExtend5Min,
   });
 
-  Color get _accentColor {
+  Color _accentColor(AppPalette p) {
     switch (scheduledPower.mode.toLowerCase()) {
       case 'sleep':
-        return AppColors.neonAmber;
+        return p.warning;
       case 'lock':
-        return AppColors.neonBlue;
+        return p.accent;
       case 'shutdown':
-        return AppColors.neonCrimson;
+        return p.danger;
       default:
-        return AppColors.neonAmber;
+        return p.warning;
     }
   }
 
   IconData get _modeIcon {
     switch (scheduledPower.mode.toLowerCase()) {
       case 'sleep':
-        return Icons.nightlight_round;
+        return Icons.bedtime_rounded;
       case 'lock':
         return Icons.lock_rounded;
       case 'shutdown':
@@ -42,205 +43,162 @@ class PowerTimerProgressCard extends StatelessWidget {
     }
   }
 
+  String get _modeTitle {
+    switch (scheduledPower.mode.toLowerCase()) {
+      case 'sleep':
+        return 'Sleep Timer';
+      case 'lock':
+        return 'Lock Timer';
+      case 'shutdown':
+        return 'Shutdown Timer';
+      default:
+        return 'Power Timer';
+    }
+  }
+
   String _formatCountdown(int sec) {
-    final m = sec ~/ 60;
+    final h = sec ~/ 3600;
+    final m = (sec % 3600) ~/ 60;
     final s = sec % 60;
+    if (h > 0) {
+      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final progress = scheduledPower.progressRatio; // 1.0 (start) -> 0.0 (end)
-    final percentage = ((1.0 - progress) * 100).toInt();
+    final p = context.palette;
+    final accent = _accentColor(p);
+    final elapsedFraction = (1.0 - scheduledPower.progressRatio).clamp(0.0, 1.0);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.zinc900,
-        borderRadius: BorderRadius.circular(20),
-        border:
-            Border.all(color: _accentColor.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: _accentColor.withValues(alpha: 0.15),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return AppSurfaceCard(
+      color: Color.alphaBlend(
+        accent.withValues(alpha: p.isDark ? 0.10 : 0.06),
+        p.surface,
       ),
+      borderColor: accent.withValues(alpha: p.isDark ? 0.42 : 0.35),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Row
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: _accentColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(_modeIcon, color: _accentColor, size: 18),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${scheduledPower.mode.toUpperCase()} TIMER ACTIVE',
-                    style: TextStyle(
-                      color: _accentColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ],
+              AppIconBadge(
+                icon: _modeIcon,
+                color: accent,
+                size: 36,
+                iconSize: 19,
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.zinc950,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.zinc800),
-                ),
-                child: Text(
-                  '$percentage% Elapsed',
-                  style: const TextStyle(
-                      color: AppColors.zinc400,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          // Digital Countdown Display
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                _formatCountdown(scheduledPower.remainingSeconds),
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                ),
-              ),
-              Row(
-                children: [
-                  // +5m Extend Button
-                  OutlinedButton(
-                    onPressed: () {
-                      HapticEngine.light();
-                      onExtend5Min();
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _accentColor,
-                      side: BorderSide(
-                          color: _accentColor.withValues(alpha: 0.4)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('+5m',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12)),
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Cancel Timer Button
-                  ElevatedButton(
-                    onPressed: () {
-                      HapticEngine.medium();
-                      onCancel();
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.neonCrimson,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('Cancel',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          // Stepped Progress Bar with Milestone Spots
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Background Track
-                  Container(
-                    width: width,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: AppColors.zinc950,
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: AppColors.zinc800),
-                    ),
-                  ),
-
-                  // Active Fill Progress
-                  Positioned(
-                    left: 0,
-                    child: Container(
-                      width: width * (1.0 - progress),
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: _accentColor,
-                        borderRadius: BorderRadius.circular(3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _accentColor.withValues(alpha: 0.5),
-                            blurRadius: 6,
-                          ),
-                        ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _modeTitle,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
                       ),
                     ),
+                    const SizedBox(height: 1),
+                    Text(
+                      _formatCountdown(scheduledPower.remainingSeconds),
+                      style: TextStyle(
+                        color: p.textPrimary,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _BannerActionPill(
+                label: '+5m',
+                color: accent,
+                onTap: () {
+                  HapticEngine.light();
+                  onExtend5Min();
+                },
+              ),
+              const SizedBox(width: 8),
+              _BannerActionPill(
+                label: 'Cancel',
+                color: p.danger,
+                onTap: () {
+                  HapticEngine.medium();
+                  onCancel();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 6,
+              width: double.infinity,
+              color: p.surfaceElevated,
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: elapsedFraction,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(999),
                   ),
-
-                  // 4 Default Milestone Spots along the progress track (0%, 33%, 66%, 100%)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(4, (index) {
-                      final spotPos = index / 3.0;
-                      final isPassed = (1.0 - progress) >= spotPos;
-                      return Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: isPassed ? _accentColor : AppColors.zinc950,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isPassed ? Colors.white : AppColors.zinc800,
-                            width: 1.5,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ],
-              );
-            },
+                ),
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BannerActionPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _BannerActionPill({
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+
+    return Material(
+      color: color.withValues(alpha: p.isDark ? 0.18 : 0.12),
+      shape: StadiumBorder(
+        side: BorderSide(color: color.withValues(alpha: 0.35), width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 38),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+        ),
       ),
     );
   }

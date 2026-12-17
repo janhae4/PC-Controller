@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// Swipeable Recent Device Card with Live Connection Status Badge
-/// and swipe-left to reveal dedicated "Forget" action button.
+/// Adaptive Swipeable Recent Device Card with swipe-left destructive Forget action.
 class SwipeableRecentCard extends StatefulWidget {
   final String name;
   final String host;
@@ -40,12 +40,12 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 220),
     );
     _offsetAnimation = Tween<Offset>(
       begin: Offset.zero,
       end: const Offset(-_buttonWidth, 0),
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
   }
 
   @override
@@ -65,199 +65,119 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard>
     setState(() => _isOpen = false);
   }
 
-  Widget _buildStatusBadge() {
-    if (widget.isOnline == true) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          color: AppColors.neonEmerald.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-          border:
-              Border.all(color: AppColors.neonEmerald.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                color: AppColors.neonEmerald,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Text(
-              'Online',
-              style: TextStyle(
-                color: AppColors.neonEmerald,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      );
-    } else if (widget.isOnline == false) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          color: AppColors.zinc800,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: AppColors.zinc700),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                color: AppColors.zinc500,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 4),
-            const Text(
-              'Offline',
-              style: TextStyle(
-                color: AppColors.zinc400,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+  Widget _buildStatusBadge(AppPalette p) {
+    final bool? online = widget.isOnline;
+    final Color color = online == true
+        ? p.success
+        : (online == false ? p.warning : p.textSecondary);
+    final String text = online == true
+        ? 'Online'
+        : (online == false ? 'Sleeping' : 'Checking');
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.zinc900,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.zinc800),
+        color: color.withValues(alpha: p.isDark ? 0.16 : 0.12),
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: const Text(
-        'Checking...',
-        style: TextStyle(color: AppColors.zinc500, fontSize: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final isOnline = widget.isOnline == true;
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // 1. Revealed Action Button on the Right
         Positioned.fill(
           child: Align(
             alignment: Alignment.centerRight,
             child: SizedBox(
               width: _buttonWidth,
               height: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  _close();
-                  widget.onForgetRequested();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neonCrimson,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+              child: Material(
+                color: p.danger,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    _close();
+                    widget.onForgetRequested();
+                  },
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Forget',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                child: const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.delete_outline_rounded, size: 22),
-                    SizedBox(height: 2),
-                    Text(
-                      'Forget',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                  ],
                 ),
               ),
             ),
           ),
         ),
-
-        // 2. Sliding Main Card Body
         AnimatedBuilder(
           animation: _offsetAnimation,
-          builder: (context, child) {
-            return Transform.translate(
-              offset: _offsetAnimation.value,
-              child: child,
-            );
-          },
+          builder: (context, child) => Transform.translate(
+            offset: _offsetAnimation.value,
+            child: child,
+          ),
           child: GestureDetector(
             onHorizontalDragEnd: (details) {
-              if (details.primaryVelocity != null) {
-                if (details.primaryVelocity! < -200) {
-                  // Swiped Left
+              final vel = details.primaryVelocity;
+              if (vel != null) {
+                if (vel < -200) {
                   _open();
-                } else if (details.primaryVelocity! > 200) {
-                  // Swiped Right
+                } else if (vel > 200) {
                   _close();
                 }
               }
             },
             onTap: () {
-              if (_isOpen) {
-                _close();
-              }
+              if (_isOpen) _close();
             },
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.zinc900,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: widget.isOnline == true
-                      ? AppColors.neonEmerald.withValues(alpha: 0.4)
-                      : AppColors.neonCyan.withValues(alpha: 0.35),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: (widget.isOnline == true
-                            ? AppColors.neonEmerald
-                            : AppColors.neonCyan)
-                        .withValues(alpha: 0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
+            child: AppSurfaceCard(
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: widget.isOnline == true
-                          ? AppColors.neonEmerald.withValues(alpha: 0.12)
-                          : AppColors.neonCyan.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: widget.isOnline == true
-                            ? AppColors.neonEmerald.withValues(alpha: 0.3)
-                            : AppColors.neonCyan.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.desktop_windows_rounded,
-                      color: widget.isOnline == true
-                          ? AppColors.neonEmerald
-                          : AppColors.neonCyan,
-                      size: 24,
-                    ),
+                  AppIconBadge(
+                    icon: Icons.desktop_windows_rounded,
+                    color: isOnline ? p.success : p.accent,
+                    size: 42,
+                    iconSize: 22,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -270,37 +190,27 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard>
                               child: Text(
                                 widget.name,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
+                                style: TextStyle(
+                                  color: p.textPrimary,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.25,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            _buildStatusBadge(),
+                            _buildStatusBadge(p),
                           ],
                         ),
                         const SizedBox(height: 3),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: AppColors.darkSlot,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppColors.zinc800),
-                          ),
-                          child: Text(
-                            '${widget.host}:${widget.port}',
-                            style: const TextStyle(
-                              color: AppColors.zinc400,
-                              fontSize: 11,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.ellipsis,
+                        Text(
+                          '${widget.host}:${widget.port}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.textSecondary,
+                            fontSize: 12.5,
+                            fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),
                       ],
@@ -308,6 +218,16 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard>
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(44, 40),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
                     onPressed: widget.isConnecting
                         ? null
                         : () {
@@ -317,26 +237,22 @@ class _SwipeableRecentCardState extends State<SwipeableRecentCard>
                               widget.onConnect();
                             }
                           },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.isOnline == true
-                          ? AppColors.neonEmerald
-                          : AppColors.neonCyan,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                    ),
                     child: widget.isConnecting
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.black),
+                              strokeWidth: 2,
+                              color: p.onAccent,
+                            ),
                           )
-                        : const Text('Connect',
+                        : const Text(
+                            'Connect',
                             style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 12)),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                            ),
+                          ),
                   ),
                 ],
               ),

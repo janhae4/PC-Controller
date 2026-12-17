@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/mdns_scanner.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 import '../controllers/discovery_controller.dart';
+import 'pin_input_widget.dart';
 import 'qr_scanner_widget.dart';
 
-/// Modal dialog providing both 4-digit PIN and QR code pairing methods.
+/// Clean cross-platform pairing sheet supporting both 4-digit PIN and QR code pairing.
 class PairingModal extends ConsumerStatefulWidget {
   final DiscoveredDevice? device;
   final VoidCallback onSuccess;
@@ -22,9 +24,10 @@ class PairingModal extends ConsumerStatefulWidget {
     DiscoveredDevice? device,
     required VoidCallback onSuccess,
   }) {
-    return showDialog(
+    return showModalBottomSheet(
       context: context,
-      barrierDismissible: false,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => PairingModal(device: device, onSuccess: onSuccess),
     );
   }
@@ -35,7 +38,7 @@ class PairingModal extends ConsumerStatefulWidget {
 
 class _PairingModalState extends ConsumerState<PairingModal> {
   int _selectedTab = 0;
-  final String _enteredPin = '';
+  String _enteredPin = '';
 
   Future<void> _handlePinSubmit() async {
     if (_enteredPin.length != 4) return;
@@ -64,219 +67,266 @@ class _PairingModalState extends ConsumerState<PairingModal> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final state = ref.watch(discoveryControllerProvider);
     final target = widget.device ?? state.selectedDevice;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Dialog(
-      backgroundColor: AppColors.zinc900,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.zinc800, width: 1.5),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
+    return AppSheetContainer(
+      padding: EdgeInsets.fromLTRB(22, 8, 22, bottomInset + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              AppIconBadge(
+                icon: Icons.computer_rounded,
+                color: p.accent,
+                size: 38,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Pair Device',
+                    Text(
+                      'Pair Computer',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                        color: p.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.35,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       target != null
-                          ? '${target.name} (${target.ip})'
+                          ? '${target.name} • ${target.ip}'
                           : 'Connect to PC',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: 12.5,
                       ),
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon:
-                      const Icon(Icons.close_rounded, color: AppColors.zinc400),
+              ),
+              AppIconButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Close',
+                fillColor: p.surfaceElevated,
+                iconColor: p.textSecondary,
+                iconSize: 19,
+                onTap: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Cross-platform 2-segment pill selector
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: p.isDark ? p.canvas : p.surfaceElevated,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border, width: 1),
+            ),
+            child: Row(
+              children: [
+                _SegmentTab(
+                  label: '4-Digit PIN',
+                  icon: Icons.pin_rounded,
+                  isActive: _selectedTab == 0,
+                  onTap: () {
+                    HapticEngine.selection();
+                    setState(() => _selectedTab = 0);
+                  },
+                ),
+                _SegmentTab(
+                  label: 'Scan QR',
+                  icon: Icons.qr_code_scanner_rounded,
+                  isActive: _selectedTab == 1,
+                  onTap: () {
+                    HapticEngine.selection();
+                    setState(() => _selectedTab = 1);
+                  },
                 ),
               ],
             ),
+          ),
 
-            const SizedBox(height: 18),
+          const SizedBox(height: 18),
 
-            // Tab Selector (PIN vs QR)
+          if (state.errorMessage != null)
             Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.zinc950,
+                color: p.danger.withValues(alpha: p.isDark ? 0.14 : 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.zinc800),
+                border: Border.all(
+                  color: p.danger.withValues(alpha: p.isDark ? 0.35 : 0.25),
+                  width: 1,
+                ),
               ),
-              padding: const EdgeInsets.all(4),
               child: Row(
                 children: [
-                  Expanded(
-                    child: _TabButton(
-                      label: '4-Digit PIN',
-                      icon: Icons.pin_outlined,
-                      isSelected: _selectedTab == 0,
-                      onTap: () {
-                        HapticEngine.selection();
-                        setState(() => _selectedTab = 0);
-                      },
-                    ),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    color: p.danger,
+                    size: 18,
                   ),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: _TabButton(
-                      label: 'Scan QR Code',
-                      icon: Icons.qr_code_2_rounded,
-                      isSelected: _selectedTab == 1,
-                      onTap: () {
-                        HapticEngine.selection();
-                        setState(() => _selectedTab = 1);
-                      },
+                    child: Text(
+                      state.errorMessage!,
+                      style: TextStyle(
+                        color: p.danger,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 20),
-
-            // Error Banner
-            if (state.errorMessage != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.neonCrimson.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                      color: AppColors.neonCrimson.withValues(alpha: 0.4)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline_rounded,
-                        color: AppColors.neonCrimson, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        state.errorMessage!,
-                        style: const TextStyle(
-                            color: AppColors.neonCrimson, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
+          if (_selectedTab == 0) ...[
+            Text(
+              'Enter the 4-digit PIN shown on your PC desktop app.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: p.textSecondary,
+                fontSize: 13.5,
               ),
-
-            if (_selectedTab == 0) ...[
-              const Text(
-                'Enter the 4-digit PIN shown on the PC desktop app',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.zinc400, fontSize: 13),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: state.isConnecting || _enteredPin.length != 4
-                      ? null
-                      : _handlePinSubmit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.neonBlue,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.zinc800,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: state.isConnecting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Confirm & Connect',
-                          style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 18),
+            PinInputWidget(
+              onChanged: (val) => setState(() => _enteredPin = val),
+              onCompleted: (pin) {
+                _enteredPin = pin;
+                _handlePinSubmit();
+              },
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: state.isConnecting || _enteredPin.length != 4
+                    ? null
+                    : _handlePinSubmit,
+                style: ElevatedButton.styleFrom(
+                  disabledBackgroundColor: p.surfaceElevated,
+                  disabledForegroundColor: p.textMuted,
+                ),
+                child: state.isConnecting
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: p.onAccent,
                         ),
+                      )
+                    : const Text('Pair & Connect'),
+              ),
+            ),
+          ] else ...[
+            QrScannerWidget(onScanned: _handleQrScanned),
+            if (state.isConnecting)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: p.accent,
+                  ),
                 ),
               ),
-            ] else ...[
-              QrScannerWidget(onScanned: _handleQrScanned),
-              if (state.isConnecting)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12.0),
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-class _TabButton extends StatelessWidget {
+class _SegmentTab extends StatelessWidget {
   final String label;
   final IconData icon;
-  final bool isSelected;
+  final bool isActive;
   final VoidCallback onTap;
 
-  const _TabButton({
+  const _SegmentTab({
     required this.label,
     required this.icon,
-    required this.isSelected,
+    required this.isActive,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.zinc800 : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? AppColors.textPrimary : AppColors.zinc500,
+    final p = context.palette;
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: isActive
+                  ? (p.isDark ? p.surfaceElevated : p.surface)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+              border: isActive && p.isDark
+                  ? Border.all(color: p.borderStrong, width: 1)
+                  : null,
+              boxShadow: isActive && !p.isDark
+                  ? [
+                      BoxShadow(
+                        color: p.shadow,
+                        blurRadius: 6,
+                        offset: const Offset(0, 1.5),
+                      ),
+                    ]
+                  : null,
             ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AppColors.textPrimary : AppColors.zinc500,
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: isActive ? p.accent : p.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isActive ? p.textPrimary : p.textSecondary,
+                      fontSize: 13.5,
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

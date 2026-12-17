@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/network/protocol_envelope.dart';
 import '../../../../core/network/websocket_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/forui_theme.dart';
 
-/// Telemetry status header card with silky-smooth animated CPU/RAM gauges and active app title.
+/// Adaptive System Telemetry card with smooth animated CPU/RAM progress bars
+/// and active foreground window pill.
 class MetricGaugeCard extends StatelessWidget {
   final SystemStats stats;
   final WsConnectionState connectionState;
@@ -18,135 +20,60 @@ class MetricGaugeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isOnline = connectionState == WsConnectionState.authenticated;
-    final isReconnecting = connectionState == WsConnectionState.reconnecting ||
-        connectionState == WsConnectionState.connecting;
+    final activeAppLabel = isOnline
+        ? (stats.activeApp.isNotEmpty ? stats.activeApp : 'Desktop')
+        : 'PC Sleeping or Offline';
 
-    Color statusColor = AppColors.neonCrimson;
-    String statusText = 'Offline';
-
-    if (isOnline) {
-      statusColor = AppColors.neonEmerald;
-      statusText = 'Connected';
-    } else if (isReconnecting) {
-      statusColor = AppColors.neonAmber;
-      statusText = 'Sleeping / Reconnecting';
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.zinc900,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.zinc800, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Hostname & Online Status Badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.desktop_windows_rounded,
-                      color: AppColors.neonBlue, size: 22),
-                  const SizedBox(width: 10),
-                  Text(
-                    hostName,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ],
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border:
-                      Border.all(color: statusColor.withValues(alpha: 0.35)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                              color: statusColor.withValues(alpha: 0.8),
-                              blurRadius: 6),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      statusText,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          // Active Application Chip with Smooth Cross-Fade
+          // Active Foreground Window Pill
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: AppColors.zinc950,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.zinc800),
+              color: p.surfaceElevated,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border, width: 1),
             ),
             child: Row(
               children: [
-                const Icon(Icons.apps_rounded,
-                    color: AppColors.zinc500, size: 16),
-                const SizedBox(width: 8),
-                const Text(
-                  'Active: ',
-                  style: TextStyle(
-                      color: AppColors.zinc500,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500),
+                Icon(
+                  isOnline ? Icons.window_rounded : Icons.bedtime_rounded,
+                  color: isOnline ? p.teal : p.warning,
+                  size: 16,
                 ),
+                const SizedBox(width: 8),
+                Text(
+                  'Active',
+                  style: TextStyle(
+                    color: p.textSecondary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: Text(
-                      isOnline
-                          ? (stats.activeApp.isNotEmpty ? stats.activeApp : 'Desktop')
-                          : 'PC Sleeping / Offline',
-                      key: ValueKey<String>(isOnline ? stats.activeApp : 'offline'),
-                      style: TextStyle(
-                        color: isOnline ? AppColors.textPrimary : AppColors.zinc500,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                    duration: const Duration(milliseconds: 240),
+                    child: Align(
+                      key: ValueKey<String>(activeAppLabel),
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        activeAppLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isOnline ? p.textPrimary : p.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.15,
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
@@ -156,27 +83,24 @@ class MetricGaugeCard extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // Silky-Smooth Animated Progress Gauges for CPU and RAM
+          // Live CPU & RAM Gauges
           Row(
             children: [
               Expanded(
-                child: _SmoothMetricBar(
-                  label: 'CPU LOAD',
+                child: _MetricBar(
+                  label: 'CPU',
                   targetValue: isOnline ? stats.cpu : 0.0,
-                  icon: Icons.memory_rounded,
-                  primaryColor: AppColors.neonBlue,
-                  secondaryColor: const Color(0xFF38BDF8), // Cyan
+                  icon: Icons.speed_rounded,
+                  accentColor: p.accent,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
-                child: _SmoothMetricBar(
-                  label: 'RAM USAGE',
+                child: _MetricBar(
+                  label: 'RAM',
                   targetValue: isOnline ? stats.ram : 0.0,
-                  icon: Icons.speed_rounded,
-                  primaryColor: AppColors.neonPurple,
-                  secondaryColor:
-                      const Color(0xFFE879F9), // Fuchsia / Neon Pink
+                  icon: Icons.memory_rounded,
+                  accentColor: p.indigo,
                 ),
               ),
             ],
@@ -187,121 +111,86 @@ class MetricGaugeCard extends StatelessWidget {
   }
 }
 
-/// A smooth, high-precision metric bar with interpolated continuous animation,
-/// glowing multi-color gradient track, and animated count-up percentage readout.
-class _SmoothMetricBar extends StatelessWidget {
+class _MetricBar extends StatelessWidget {
   final String label;
   final double targetValue;
   final IconData icon;
-  final Color primaryColor;
-  final Color secondaryColor;
+  final Color accentColor;
 
-  const _SmoothMetricBar({
+  const _MetricBar({
     required this.label,
     required this.targetValue,
     required this.icon,
-    required this.primaryColor,
-    required this.secondaryColor,
+    required this.accentColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Dynamic color shift on heavy load (> 80%)
-    final isHighLoad = targetValue >= 80.0;
-    final activePrimary = isHighLoad ? AppColors.neonCrimson : primaryColor;
-    final activeSecondary = isHighLoad ? AppColors.neonAmber : secondaryColor;
+    final p = context.palette;
+    final isCritical = targetValue >= 85.0;
+    final isElevated = targetValue >= 70.0 && targetValue < 85.0;
+    final barColor = isCritical
+        ? p.danger
+        : (isElevated ? p.warning : accentColor);
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: targetValue.clamp(0.0, 100.0)),
-      duration: const Duration(milliseconds: 850),
-      curve: Curves.easeInOutCubic,
-      builder: (context, animatedValue, child) {
-        final fraction = (animatedValue / 100.0).clamp(0.0, 1.0);
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) {
+        final fraction = (value / 100.0).clamp(0.0, 1.0);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: Icon + Label + Smooth Interpolated Percentage
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    Icon(icon,
-                        size: 13, color: activePrimary.withValues(alpha: 0.9)),
-                    const SizedBox(width: 4),
+                    Icon(icon, size: 14, color: barColor),
+                    const SizedBox(width: 5),
                     Text(
                       label,
-                      style: const TextStyle(
-                        color: AppColors.zinc400,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
+                      style: TextStyle(
+                        color: p.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.25,
                       ),
                     ),
                   ],
                 ),
                 Text(
-                  '${animatedValue.toStringAsFixed(1)}%',
+                  '${value.toStringAsFixed(1)}%',
                   style: TextStyle(
-                    color: activePrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    fontFamily: 'monospace',
-                    letterSpacing: -0.2,
-                    shadows: [
-                      Shadow(
-                        color: activePrimary.withValues(alpha: 0.5),
-                        blurRadius: 8,
-                      ),
-                    ],
+                    color: isCritical ? p.danger : p.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppTheme.tabularFigures,
+                    letterSpacing: -0.25,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 7),
-
-            // Gradient Progress Bar with Glow
-            Container(
-              height: 7,
-              decoration: BoxDecoration(
-                color: AppColors.zinc950,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                    color: AppColors.zinc800.withValues(alpha: 0.8),
-                    width: 0.5),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final fillWidth = constraints.maxWidth * fraction;
-
-                  return Stack(
-                    children: [
-                      // Animated Gradient Fill
-                      Container(
-                        width: fillWidth,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          gradient: LinearGradient(
-                            colors: [
-                              activePrimary,
-                              activeSecondary,
-                            ],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: activePrimary.withValues(alpha: 0.45),
-                              blurRadius: 6,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                height: 7,
+                width: double.infinity,
+                color: p.surfaceElevated,
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: fraction,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    decoration: BoxDecoration(
+                      color: barColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
