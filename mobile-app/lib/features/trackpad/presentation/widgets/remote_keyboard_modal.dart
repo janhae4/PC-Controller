@@ -273,19 +273,19 @@ class _RemoteKeyboardModalState extends ConsumerState<RemoteKeyboardModal> {
                 if (success && context.mounted) {
                   showAppToast(
                     context,
-                    'Phone clipboard pasted to PC',
+                    'Đã gửi vào Clipboard PC',
                     accentColor: p.success,
                     icon: Icons.check_circle_rounded,
                   );
                 }
               },
               icon: Icon(
-                Icons.content_paste_go_rounded,
+                Icons.content_copy_rounded,
                 size: 18,
                 color: p.teal,
               ),
               label: Text(
-                'Paste Phone Clipboard (Ctrl+V)',
+                'Gửi Clipboard điện thoại tới PC',
                 style: TextStyle(
                   color: p.textPrimary,
                   fontSize: 14,

@@ -199,3 +199,149 @@ class _MetricBar extends StatelessWidget {
     );
   }
 }
+
+/// 3-column compact telemetry bar (`CPU`, `RAM`, `VOL`) matching `.m-telemetry`
+/// in `theme-preview.html`.
+class CompactTelemetryStrip extends StatelessWidget {
+  final SystemStats stats;
+  final int volume;
+  final bool isMuted;
+  final WsConnectionState connectionState;
+
+  const CompactTelemetryStrip({
+    super.key,
+    required this.stats,
+    required this.volume,
+    required this.isMuted,
+    required this.connectionState,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final isOnline = connectionState == WsConnectionState.authenticated;
+    final cpuVal = isOnline ? stats.cpu.clamp(0.0, 100.0) : 0.0;
+    final ramVal = isOnline ? stats.ram.clamp(0.0, 100.0) : 0.0;
+    final volVal = isMuted ? 0.0 : volume.clamp(0, 100).toDouble();
+
+    return Row(
+      children: [
+        Expanded(
+          child: _CompactStatTile(
+            label: 'CPU',
+            meta: isOnline ? 'LIVE' : 'OFF',
+            valueText: isOnline ? '${cpuVal.round()}%' : '--',
+            fraction: cpuVal / 100.0,
+            barColor: p.accent,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _CompactStatTile(
+            label: 'RAM',
+            meta: isOnline ? 'MEM' : 'OFF',
+            valueText: isOnline ? '${ramVal.round()}%' : '--',
+            fraction: ramVal / 100.0,
+            barColor: p.warning,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _CompactStatTile(
+            label: 'VOL',
+            meta: isMuted ? 'MUTE' : 'OUT',
+            valueText: isMuted ? 'MUTE' : '${volume.clamp(0, 100)}%',
+            fraction: volVal / 100.0,
+            barColor: isMuted ? p.textMuted : p.success,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CompactStatTile extends StatelessWidget {
+  final String label;
+  final String meta;
+  final String valueText;
+  final double fraction;
+  final Color barColor;
+
+  const _CompactStatTile({
+    required this.label,
+    required this.meta,
+    required this.valueText,
+    required this.fraction,
+    required this.barColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+
+    return AppSurfaceCard(
+      radius: p.radiusCard,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: p.textSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                meta,
+                style: AppTheme.monoStyle(
+                  color: p.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            valueText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.monoStyle(
+              color: p.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 4,
+              width: double.infinity,
+              color: p.surfaceRecessed,
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: fraction.clamp(0.0, 1.0),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: barColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

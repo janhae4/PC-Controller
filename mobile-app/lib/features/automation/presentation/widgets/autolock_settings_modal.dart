@@ -71,7 +71,7 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Departure Auto-Lock',
+                      'Departure Auto-Sleep',
                       style: TextStyle(
                         color: p.textPrimary,
                         fontSize: 18,
@@ -117,7 +117,7 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _armed ? 'Auto-Lock Armed' : 'Auto-Lock Disarmed',
+                        _armed ? 'Auto-Sleep Armed' : 'Auto-Sleep Disarmed',
                         style: TextStyle(
                           color: _armed ? p.danger : p.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -127,7 +127,7 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Locks your PC automatically when leaving Wi-Fi or when connection drops.',
+                        'Puts your PC to sleep automatically when leaving Wi-Fi or when connection drops.',
                         style: TextStyle(
                           color: p.textSecondary,
                           fontSize: 12.5,
@@ -184,13 +184,13 @@ class _AutoLockSettingsModalState extends State<AutoLockSettingsModal> {
                 const _ProtectionLayerItem(
                   title: 'Layer 1 • Network Departure',
                   detail:
-                      'Immediately sends a lock command when your phone disconnects from your local Wi-Fi.',
+                      'Immediately sends a sleep command when your phone disconnects from your local Wi-Fi.',
                 ),
                 const SizedBox(height: 10),
                 const _ProtectionLayerItem(
                   title: 'Layer 2 • Host Watchdog Timeout',
                   detail:
-                      'If your phone powers off or loses signal abruptly, the PC agent automatically locks after the configured watchdog timeout (adjustable in Settings).',
+                      'If your phone powers off or loses signal abruptly, the PC agent automatically puts the PC to sleep after the configured watchdog timeout (adjustable in Settings).',
                 ),
               ],
             ),

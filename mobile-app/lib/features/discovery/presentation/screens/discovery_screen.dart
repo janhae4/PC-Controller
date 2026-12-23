@@ -15,10 +15,12 @@ import '../widgets/sas_verification_modal.dart';
 /// Saved PC hero card, quick theme toggle, and Nearby Computers list.
 class DiscoveryScreen extends ConsumerWidget {
   final VoidCallback onConnected;
+  final bool embedded;
 
   const DiscoveryScreen({
     super.key,
     required this.onConnected,
+    this.embedded = false,
   });
 
   Future<void> _initiatePairingWithSasCheck(
@@ -330,8 +332,9 @@ class DiscoveryScreen extends ConsumerWidget {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // Clean Modern Header: Title + Status Badge on left, 44x44+ actions on right
-              SliverPadding(
+              // Clean Modern Header (standalone Discovery screen only; hidden when embedded in Devices tab)
+              if (!embedded)
+                SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 sliver: SliverToBoxAdapter(
                   child: Row(
@@ -345,7 +348,7 @@ class DiscoveryScreen extends ConsumerWidget {
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                'PC Controller',
+                                embedded ? 'Thiết bị & WoL' : 'PC Controller',
                                 style: TextStyle(
                                   color: p.textPrimary,
                                   fontSize: 24,
@@ -354,14 +357,6 @@ class DiscoveryScreen extends ConsumerWidget {
                                   height: 1.15,
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            _ScanningStatusBadge(
-                              isScanning: state.isScanning,
-                              onTap: () {
-                                HapticEngine.light();
-                                controller.startDiscovery();
-                              },
                             ),
                           ],
                         ),
@@ -500,7 +495,47 @@ class DiscoveryScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppSectionLabel(title: 'Nearby Computers'),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Expanded(
+                              child: AppSectionLabel(
+                                title: 'Nearby Computers',
+                                padding: EdgeInsets.only(left: 4),
+                              ),
+                            ),
+                            if (state.isScanning)
+                              _ScanningStatusBadge(
+                                isScanning: true,
+                                onTap: () {
+                                  HapticEngine.light();
+                                  controller.startDiscovery();
+                                },
+                              )
+                            else
+                              IconButton(
+                                tooltip: 'Quét lại Wi-Fi',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                icon: Icon(
+                                  Icons.refresh_rounded,
+                                  size: 18,
+                                  color: p.textMuted,
+                                ),
+                                onPressed: () {
+                                  HapticEngine.light();
+                                  controller.startDiscovery();
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
                       if (otherDevices.isNotEmpty)
                         AppSurfaceCard(
                           child: Column(
@@ -615,7 +650,7 @@ class _ScanningStatusBadge extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -638,13 +673,17 @@ class _ScanningStatusBadge extends StatelessWidget {
                   ),
                 ),
               const SizedBox(width: 7),
-              Text(
-                isScanning ? 'Scanning Wi-Fi' : 'Local Network',
-                style: TextStyle(
-                  color: p.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.1,
+              Flexible(
+                child: Text(
+                  'Scanning Wi-Fi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: p.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
             ],

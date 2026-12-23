@@ -79,7 +79,7 @@ class TrackpadController extends StateNotifier<TrackpadState> {
     _accumulatedDy += _applyBallistics(dy, sens);
 
     if (_moveThrottleTimer == null || !_moveThrottleTimer!.isActive) {
-      _moveThrottleTimer = Timer(const Duration(milliseconds: 10), () {
+      _moveThrottleTimer = Timer(const Duration(milliseconds: 16), () {
         if (_accumulatedDx != 0 || _accumulatedDy != 0) {
           _dispatchMouseMove(_accumulatedDx, _accumulatedDy);
           _accumulatedDx = 0;
@@ -98,18 +98,8 @@ class TrackpadController extends StateNotifier<TrackpadState> {
   }
 
   void _dispatchMouseMove(double dx, double dy) {
-    // 1. Send over ultra-low latency UDP datagram if available (avoids TCP Head-of-Line blocking)
-    if (_udpSocket != null && _targetAddress != null) {
-      try {
-        final token = _wsClient.currentToken ?? '';
-        final packet = jsonEncode({'t': 'm', 'x': dx, 'y': dy, 'k': token});
-        final bytes = utf8.encode(packet);
-        _udpSocket!.send(bytes, _targetAddress!, _targetUdpPort);
-        return;
-      } catch (_) {}
-    }
-
-    // 2. Fallback to reliable WebSocket TCP
+    // Dispatch over the authenticated TLS WebSocket so Windows Firewall
+    // blocking inbound UDP 8081 can never silently drop cursor movement.
     _wsClient.send(MessageEnvelope.mouseMove(dx, dy));
   }
 
@@ -138,17 +128,8 @@ class TrackpadController extends StateNotifier<TrackpadState> {
   }
 
   void onScrollUpdate(double dy) {
-    // Standardize 2-finger scroll delta
+    // Standardize 2-finger / edge-strip scroll delta over authenticated WebSocket
     final scrollDelta = -dy * 0.08;
-    if (_udpSocket != null && _targetAddress != null) {
-      try {
-        final token = _wsClient.currentToken ?? '';
-        final packet = jsonEncode({'t': 's', 'y': scrollDelta, 'k': token});
-        final bytes = utf8.encode(packet);
-        _udpSocket!.send(bytes, _targetAddress!, _targetUdpPort);
-        return;
-      } catch (_) {}
-    }
     _wsClient.send(MessageEnvelope.mouseScroll(scrollDelta));
   }
 
@@ -156,6 +137,13 @@ class TrackpadController extends StateNotifier<TrackpadState> {
     if (text.isEmpty) return;
     await HapticEngine.light();
     _wsClient.send(MessageEnvelope.keyboardText(text));
+  }
+
+  Future<void> sendTextToClipboard(String text) async {
+    if (text.isEmpty) return;
+    await HapticEngine.success();
+    _wsClient.send(MessageEnvelope.setClipboard(text));
+    state = state.copyWith(lastStatus: 'Đã gửi vào Clipboard PC!');
   }
 
   Future<void> sendKey(String key, {List<String> modifiers = const []}) async {
@@ -170,9 +158,7 @@ class TrackpadController extends StateNotifier<TrackpadState> {
       if (text != null && text.isNotEmpty) {
         await HapticEngine.success();
         _wsClient.send(MessageEnvelope.setClipboard(text));
-        // Also inject Ctrl+V to paste immediately on PC
-        _wsClient.send(MessageEnvelope.keyboardKey('v', modifiers: ['ctrl']));
-        state = state.copyWith(lastStatus: 'Clipboard pasted to PC!');
+        state = state.copyWith(lastStatus: 'Đã gửi vào Clipboard PC!');
         return true;
       }
     } catch (_) {}
@@ -189,6 +175,45 @@ class TrackpadController extends StateNotifier<TrackpadState> {
         await HapticEngine.success();
         state = state.copyWith(lastStatus: 'Copied from PC to phone!');
         return text;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<bool> sendImageBytesToPc(Uint8List bytes) async {
+    if (bytes.isEmpty) return false;
+    try {
+      final env = MessageEnvelope.setClipboardImage(base64Encode(bytes));
+      final response = await _wsClient.sendCommandWithAck(
+        env,
+        timeout: const Duration(seconds: 12),
+      );
+      if (response != null && response.isAck) {
+        await HapticEngine.success();
+        state = state.copyWith(lastStatus: 'Đã gửi ảnh vào Clipboard PC!');
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<Uint8List?> capturePcScreenshot() async {
+    try {
+      final env = MessageEnvelope.getScreenshot();
+      final response = await _wsClient.sendCommandWithAck(
+        env,
+        timeout: const Duration(seconds: 10),
+      );
+      if (response != null && response.isAck) {
+        final dynamic rawData = response.payload['data'] ?? response.payload;
+        final b64 = (rawData is Map<String, dynamic>
+                ? rawData['image_base64']
+                : null) ??
+            response.payload['image_base64'];
+        if (b64 is String && b64.isNotEmpty) {
+          await HapticEngine.success();
+          return base64Decode(b64);
+        }
       }
     } catch (_) {}
     return null;

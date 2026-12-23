@@ -119,9 +119,9 @@ class SasVerificationModal extends StatelessWidget {
           const SizedBox(height: 18),
 
           AppSurfaceCard(
-            color: p.isDark ? p.canvas : p.surfaceElevated,
+            color: p.surfaceRecessed,
             borderColor: p.success.withValues(alpha: p.isDark ? 0.45 : 0.35),
-            radius: 16,
+            radius: p.radiusCard,
             padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
             child: SizedBox(
               width: double.infinity,
@@ -129,12 +129,11 @@ class SasVerificationModal extends StatelessWidget {
                 children: [
                   Text(
                     sasCode,
-                    style: TextStyle(
+                    style: AppTheme.monoStyle(
                       color: p.success,
                       fontSize: 32,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 4,
-                      fontFeatures: AppTheme.tabularFigures,
                     ),
                   ),
                   const SizedBox(height: 8),

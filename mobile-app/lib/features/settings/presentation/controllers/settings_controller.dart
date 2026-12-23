@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../app.dart';
 import '../../../../core/network/websocket_client.dart';
 import '../../../../core/security/token_storage.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/haptic_engine.dart';
 import '../../../../core/utils/screen_awake_service.dart';
 
@@ -15,6 +16,7 @@ class SettingsState {
   final bool biometricLock;
   final int streamFps;
   final String accentTheme;
+  final String themePresetId;
   final String themeMode;
   final String deviceName;
 
@@ -26,9 +28,13 @@ class SettingsState {
     this.biometricLock = false,
     this.streamFps = 2,
     this.accentTheme = 'cyan',
+    this.themePresetId = 'studio',
     this.themeMode = 'dark',
     this.deviceName = 'My Phone',
   });
+
+  /// Active visual design preset ('origin', 'studio', 'quiet', 'sentinel').
+  AppThemePreset get themePreset => AppThemePreset.fromId(themePresetId);
 
   /// Convenience mapper from string `themeMode` ('system', 'dark', 'light') to Flutter [ThemeMode].
   ThemeMode get flutterThemeMode {
@@ -51,6 +57,7 @@ class SettingsState {
     bool? biometricLock,
     int? streamFps,
     String? accentTheme,
+    String? themePresetId,
     String? themeMode,
     String? deviceName,
   }) {
@@ -62,6 +69,7 @@ class SettingsState {
       biometricLock: biometricLock ?? this.biometricLock,
       streamFps: streamFps ?? this.streamFps,
       accentTheme: accentTheme ?? this.accentTheme,
+      themePresetId: themePresetId ?? this.themePresetId,
       themeMode: themeMode ?? this.themeMode,
       deviceName: deviceName ?? this.deviceName,
     );
@@ -92,6 +100,7 @@ class SettingsController extends StateNotifier<SettingsState> {
   static const _keyBiometric = 'setting_biometric_lock';
   static const _keyStreamFps = 'setting_stream_fps';
   static const _keyAccentTheme = 'setting_accent_theme';
+  static const _keyThemePreset = 'setting_theme_preset';
   static const _keyThemeMode = 'setting_theme_mode';
 
   static const _validThemeModes = {'system', 'dark', 'light'};
@@ -126,6 +135,9 @@ class SettingsController extends StateNotifier<SettingsState> {
       final biometricLock = prefs.getBool(_keyBiometric) ?? false;
       final streamFps = prefs.getInt(_keyStreamFps) ?? 2;
       final accentTheme = prefs.getString(_keyAccentTheme) ?? 'cyan';
+      final themePresetId = AppThemePreset.fromId(
+        prefs.getString(_keyThemePreset) ?? 'studio',
+      ).id;
       final themeMode =
           _normalizeThemeMode(prefs.getString(_keyThemeMode) ?? 'dark');
 
@@ -138,6 +150,7 @@ class SettingsController extends StateNotifier<SettingsState> {
         biometricLock: biometricLock,
         streamFps: streamFps,
         accentTheme: accentTheme,
+        themePresetId: themePresetId,
         themeMode: themeMode,
         deviceName: savedDeviceName,
       );
@@ -198,6 +211,13 @@ class SettingsController extends StateNotifier<SettingsState> {
     state = state.copyWith(accentTheme: theme);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAccentTheme, theme);
+    HapticEngine.selection();
+  }
+
+  Future<void> setThemePreset(AppThemePreset preset) async {
+    state = state.copyWith(themePresetId: preset.id);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyThemePreset, preset.id);
     HapticEngine.selection();
   }
 

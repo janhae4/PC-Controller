@@ -3,8 +3,177 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/forui_theme.dart';
 import '../../../../core/utils/haptic_engine.dart';
 
-/// Tactile cross-platform horizontal pill volume slider (48px height)
-/// with integrated speaker mute toggle, tabular percentage readout, and Audio Output selector.
+/// Origin Atomic 1x2 Fluid Vertical Volume Pill.
+/// Supports smooth vertical drag and direct tap with GPU-friendly bottom-aligned fill,
+/// tabular monospace readout, and step haptic detents.
+class FluidVerticalVolumePill extends StatefulWidget {
+  final int volume;
+  final bool isMuted;
+  final ValueChanged<int> onVolumeChanged;
+  final VoidCallback? onToggleMute;
+
+  const FluidVerticalVolumePill({
+    super.key,
+    required this.volume,
+    required this.isMuted,
+    required this.onVolumeChanged,
+    this.onToggleMute,
+  });
+
+  @override
+  State<FluidVerticalVolumePill> createState() =>
+      _FluidVerticalVolumePillState();
+}
+
+class _FluidVerticalVolumePillState extends State<FluidVerticalVolumePill> {
+  double? _localDragValue;
+  int _lastHapticBucket = -1;
+
+  void _updateFromLocalY(double localY, double height) {
+    if (height <= 0) return;
+    final ratio = (1.0 - (localY / height)).clamp(0.0, 1.0);
+    final newVol = (ratio * 100).round();
+    final bucket = newVol ~/ 5;
+    if (bucket != _lastHapticBucket) {
+      _lastHapticBucket = bucket;
+      HapticEngine.sliderTick();
+    }
+    if (_localDragValue?.round() != newVol) {
+      setState(() => _localDragValue = newVol.toDouble());
+      widget.onVolumeChanged(newVol);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final effectiveVolume =
+        (_localDragValue?.round() ?? widget.volume).clamp(0, 100);
+    final fraction =
+        widget.isMuted ? 0.0 : (effectiveVolume / 100.0).clamp(0.0, 1.0);
+
+    final IconData volIcon = (widget.isMuted || effectiveVolume == 0)
+        ? Icons.volume_off_rounded
+        : (effectiveVolume < 35
+            ? Icons.volume_mute_rounded
+            : (effectiveVolume < 70
+                ? Icons.volume_down_rounded
+                : Icons.volume_up_rounded));
+
+    final bool topOverFill = !widget.isMuted && fraction > 0.78;
+    final bool bottomOverFill = !widget.isMuted && fraction > 0.22;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pillHeight =
+            constraints.maxHeight.isFinite ? constraints.maxHeight : 168.0;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragStart: (details) {
+            _lastHapticBucket = -1;
+            _updateFromLocalY(details.localPosition.dy, pillHeight);
+          },
+          onVerticalDragUpdate: (details) {
+            _updateFromLocalY(details.localPosition.dy, pillHeight);
+          },
+          onVerticalDragEnd: (_) {
+            setState(() => _localDragValue = null);
+          },
+          onVerticalDragCancel: () {
+            setState(() => _localDragValue = null);
+          },
+          onTapDown: (details) {
+            HapticEngine.tileTap();
+            _updateFromLocalY(details.localPosition.dy, pillHeight);
+          },
+          onTapUp: (_) {
+            setState(() => _localDragValue = null);
+          },
+          onDoubleTap: widget.onToggleMute,
+          child: Container(
+            decoration: BoxDecoration(
+              color: p.surfaceRecessed,
+              borderRadius: BorderRadius.circular(p.radiusCard),
+              border: Border.all(
+                color: _localDragValue != null ? p.accentBorder : p.border,
+                width: 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              children: [
+                // Bottom-anchored GPU-friendly fluid fill
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: AnimatedFractionallySizedBox(
+                      duration: _localDragValue != null
+                          ? Duration.zero
+                          : const Duration(milliseconds: 140),
+                      curve: Curves.easeOutCubic,
+                      widthFactor: 1.0,
+                      heightFactor: fraction,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: widget.isMuted
+                              ? p.textMuted.withValues(alpha: 0.25)
+                              : p.accent,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(fraction > 0.96 ? 0 : 8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Top Monospace Percentage Readout
+                Positioned(
+                  top: 12,
+                  left: 4,
+                  right: 4,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.isMuted ? 'MUTE' : '$effectiveVolume%',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.monoStyle(
+                          color: widget.isMuted
+                              ? (p.isDark ? p.danger : p.dangerSolid)
+                              : (topOverFill ? p.onAccent : p.textPrimary),
+                          fontSize: widget.isMuted ? 11 : 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Bottom Speaker Icon
+                Positioned(
+                  bottom: 12,
+                  left: 0,
+                  right: 0,
+                  child: Icon(
+                    volIcon,
+                    size: 22,
+                    color: widget.isMuted
+                        ? (p.isDark ? p.danger : p.dangerSolid)
+                        : (bottomOverFill ? p.onAccent : p.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Tactile horizontal pill volume slider preserved for compatibility & compact layouts.
 class VolumeSliderCard extends StatefulWidget {
   final int volume;
   final bool isMuted;
@@ -60,7 +229,6 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Volume label + Tabular Percentage + Audio Output Pill
           Row(
             children: [
               Text(
@@ -75,11 +243,10 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
               const SizedBox(width: 8),
               Text(
                 widget.isMuted ? 'Muted' : '$effectiveVolume%',
-                style: TextStyle(
+                style: AppTheme.monoStyle(
                   color: widget.isMuted ? p.danger : p.textSecondary,
-                  fontSize: 14,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
               const Spacer(),
@@ -125,23 +292,18 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                 ),
             ],
           ),
-
           const SizedBox(height: 12),
-
-          // Mute Button + 48px Interactive Horizontal Pill Volume Bar
           Row(
             children: [
               Tooltip(
                 message: widget.isMuted ? 'Unmute' : 'Mute',
                 child: Material(
-                  color: widget.isMuted
-                      ? p.danger.withValues(alpha: p.isDark ? 0.18 : 0.12)
-                      : p.surfaceElevated,
+                  color: widget.isMuted ? p.dangerSoft : p.surfaceRecessed,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(p.radiusControl),
                     side: BorderSide(
                       color: widget.isMuted
-                          ? p.danger.withValues(alpha: 0.45)
+                          ? p.dangerSolid.withValues(alpha: 0.45)
                           : p.border,
                       width: 1,
                     ),
@@ -164,9 +326,7 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                   ),
                 ),
               ),
-
               const SizedBox(width: 10),
-
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -174,7 +334,7 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                     return GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onHorizontalDragStart: (details) {
-                        HapticEngine.selection();
+                        HapticEngine.sliderTick();
                         _updateFromLocalPosition(
                           details.localPosition.dx,
                           trackWidth,
@@ -190,7 +350,7 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                         setState(() => _localDragValue = null);
                       },
                       onTapDown: (details) {
-                        HapticEngine.selection();
+                        HapticEngine.tileTap();
                         _updateFromLocalPosition(
                           details.localPosition.dx,
                           trackWidth,
@@ -202,14 +362,13 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                       child: Container(
                         height: 48,
                         decoration: BoxDecoration(
-                          color: p.surfaceElevated,
-                          borderRadius: BorderRadius.circular(14),
+                          color: p.surfaceRecessed,
+                          borderRadius: BorderRadius.circular(p.radiusControl),
                           border: Border.all(color: p.border, width: 1),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Stack(
                           children: [
-                            // Filled Accent Progress Bar (crisp on both Light & Dark)
                             AnimatedContainer(
                               duration: _localDragValue != null
                                   ? Duration.zero
@@ -221,7 +380,6 @@ class _VolumeSliderCardState extends State<VolumeSliderCard> {
                                   ? p.textMuted.withValues(alpha: 0.28)
                                   : p.accent,
                             ),
-                            // Embedded Min/Max Speaker Icons
                             Positioned.fill(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(

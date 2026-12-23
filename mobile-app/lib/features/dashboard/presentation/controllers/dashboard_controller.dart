@@ -6,6 +6,7 @@ import '../../../../core/network/protocol_envelope.dart';
 import '../../../../core/network/websocket_client.dart';
 import '../../../../core/network/wol_engine.dart';
 import '../../../../core/security/token_storage.dart';
+import '../../../../core/services/home_widget_service.dart';
 import '../../../../core/utils/debouncer.dart';
 import '../../../../core/utils/haptic_engine.dart';
 import '../../../settings/presentation/controllers/settings_controller.dart';
@@ -62,6 +63,7 @@ class DashboardState {
     String? lastErrorMessage,
     DateTime? lastErrorTimestamp,
     bool clearPowerTimer = false,
+    bool clearMediaInfo = false,
     bool clearError = false,
   }) {
     return DashboardState(
@@ -76,7 +78,7 @@ class DashboardState {
       audioDevices: audioDevices ?? this.audioDevices,
       scheduledPower:
           clearPowerTimer ? null : (scheduledPower ?? this.scheduledPower),
-      mediaInfo: mediaInfo ?? this.mediaInfo,
+      mediaInfo: clearMediaInfo ? null : (mediaInfo ?? this.mediaInfo),
       screenPreviewBase64: screenPreviewBase64 ?? this.screenPreviewBase64,
       isLivePreviewEnabled: isLivePreviewEnabled ?? this.isLivePreviewEnabled,
       lastErrorMessage:
@@ -111,7 +113,7 @@ class DashboardController extends StateNotifier<DashboardState> {
         _tokenStorage = tokenStorage,
         _getStreamFps = getStreamFps ?? (() => 2),
         _getAutoLockTimeoutSec = getAutoLockTimeoutSec ?? (() => 10),
-        super(const DashboardState()) {
+        super(DashboardState(connectionState: wsClient.state)) {
     _init();
   }
 
@@ -129,6 +131,8 @@ class DashboardController extends StateNotifier<DashboardState> {
       if (connState == WsConnectionState.authenticated) {
         fetchAudioDevices();
         fetchVolume();
+        _syncArmedStateToHost();
+        HomeWidgetService.syncCredentialsFromStorage(_tokenStorage);
       }
     });
 
@@ -137,13 +141,21 @@ class DashboardController extends StateNotifier<DashboardState> {
       if (!mounted) return;
       final now = DateTime.now().millisecondsSinceEpoch;
       final shouldUpdateVolume = (now - _lastUserVolumeChangeTime) > 1500;
+      final incomingHost = stats.hostName?.trim();
+      final hasRealHost = incomingHost != null && incomingHost.isNotEmpty;
+
+      if (hasRealHost && incomingHost != state.hostName) {
+        _persistRealHostName(incomingHost);
+      }
 
       state = state.copyWith(
         stats: stats,
+        hostName: hasRealHost ? incomingHost : state.hostName,
         volume: shouldUpdateVolume ? stats.volume : state.volume,
         isMuted: shouldUpdateVolume ? stats.isMuted : state.isMuted,
         activeApp: stats.activeApp,
-        mediaInfo: stats.mediaInfo ?? state.mediaInfo,
+        mediaInfo: stats.mediaInfo,
+        clearMediaInfo: stats.mediaInfo == null,
       );
     });
 
@@ -185,14 +197,47 @@ class DashboardController extends StateNotifier<DashboardState> {
       }
     });
 
+    if (_wsClient.isAuthenticated) {
+      fetchAudioDevices();
+      fetchVolume();
+      HomeWidgetService.syncCredentialsFromStorage(_tokenStorage);
+    }
+
     final hostName = await _tokenStorage.getPairedHostName() ?? 'PC';
     final isArmed = await _tokenStorage.isAutoLockArmed();
     if (!mounted) return;
+    final effectiveArmed =
+        _autoLockUserOverridden ? state.isAutoLockArmed : isArmed;
     state = state.copyWith(
-      hostName: hostName,
-      isAutoLockArmed:
-          _autoLockUserOverridden ? state.isAutoLockArmed : isArmed,
+      connectionState: _wsClient.state,
+      hostName: state.hostName != 'My PC' ? state.hostName : hostName,
+      isAutoLockArmed: effectiveArmed,
     );
+    if (_wsClient.isAuthenticated && effectiveArmed) {
+      _syncArmedStateToHost();
+    }
+  }
+
+  void _syncArmedStateToHost() {
+    if (!_wsClient.isAuthenticated || !state.isAutoLockArmed) return;
+    final effectiveTimeout = _getAutoLockTimeoutSec().clamp(1, 3600);
+    _wsClient.send(
+      MessageEnvelope.armAutoLock(enabled: true, timeoutSec: effectiveTimeout),
+    );
+  }
+
+  Future<void> _persistRealHostName(String realHostName) async {
+    try {
+      final host = await _tokenStorage.getPairedHost();
+      final port = await _tokenStorage.getPairedPort() ?? 8080;
+      if (host != null && host.isNotEmpty) {
+        await _tokenStorage.savePairedPC(
+          host: host,
+          port: port,
+          hostName: realHostName,
+        );
+      }
+    } catch (_) {}
   }
 
   /// Clears the last surfaced server error from state.
@@ -575,7 +620,80 @@ class DashboardController extends StateNotifier<DashboardState> {
 
   Future<void> disconnect() async {
     _screenPreviewTimer?.cancel();
+    if (_wsClient.isAuthenticated && state.isAutoLockArmed) {
+      _wsClient.send(MessageEnvelope.armAutoLock(enabled: false));
+    }
     await _wsClient.disconnect();
+  }
+
+  void mediaSeekTo(double positionSeconds) {
+    final clamped = positionSeconds < 0 ? 0.0 : positionSeconds;
+    HapticEngine.sliderTick();
+    if (state.mediaInfo != null) {
+      final m = state.mediaInfo!;
+      state = state.copyWith(
+        mediaInfo: MediaInfo(
+          title: m.title,
+          artist: m.artist,
+          album: m.album,
+          sourceApp: m.sourceApp,
+          playbackStatus: m.playbackStatus,
+          position: clamped,
+          duration: m.duration,
+          thumbnailBase64: m.thumbnailBase64,
+        ),
+      );
+    }
+    _wsClient.send(MessageEnvelope.mediaSeekTo(clamped));
+  }
+
+  void mediaCycleRepeat() {
+    HapticEngine.tileTap();
+    if (state.mediaInfo != null) {
+      final m = state.mediaInfo!;
+      final nextMode = switch (m.repeatMode) {
+        'none' => 'list',
+        'list' => 'track',
+        _ => 'none',
+      };
+      state = state.copyWith(
+        mediaInfo: MediaInfo(
+          title: m.title,
+          artist: m.artist,
+          album: m.album,
+          sourceApp: m.sourceApp,
+          playbackStatus: m.playbackStatus,
+          position: m.position,
+          duration: m.duration,
+          thumbnailBase64: m.thumbnailBase64,
+          repeatMode: nextMode,
+          isShuffle: m.isShuffle,
+        ),
+      );
+    }
+    _wsClient.send(MessageEnvelope.mediaRepeat());
+  }
+
+  void mediaToggleShuffle() {
+    HapticEngine.tileTap();
+    if (state.mediaInfo != null) {
+      final m = state.mediaInfo!;
+      state = state.copyWith(
+        mediaInfo: MediaInfo(
+          title: m.title,
+          artist: m.artist,
+          album: m.album,
+          sourceApp: m.sourceApp,
+          playbackStatus: m.playbackStatus,
+          position: m.position,
+          duration: m.duration,
+          thumbnailBase64: m.thumbnailBase64,
+          repeatMode: m.repeatMode,
+          isShuffle: !m.isShuffle,
+        ),
+      );
+    }
+    _wsClient.send(MessageEnvelope.mediaShuffle());
   }
 
   @override
@@ -612,6 +730,27 @@ final dashboardControllerProvider =
       }
     },
   );
+
+  // Sync live PC control state (media, thumbnail, volume, timer) out to Android Home Widgets.
+  controller.addListener((dashState) {
+    final media = dashState.mediaInfo;
+    final sched = dashState.scheduledPower;
+    HomeWidgetService.syncState(
+      hostName: dashState.hostName,
+      isOnline: dashState.connectionState == WsConnectionState.authenticated,
+      volume: dashState.volume,
+      isMuted: dashState.isMuted,
+      isPlaying: media?.playbackStatus.toLowerCase() == 'playing',
+      mediaTitle: media?.title ?? '',
+      mediaArtist: media?.artist ?? '',
+      mediaSource: media?.sourceApp ?? '',
+      mediaThumbBase64: media?.thumbnailBase64,
+      timerActive: sched?.isActive ?? false,
+      timerMode: sched?.mode ?? '',
+      timerRemainingSec: sched?.remainingSeconds ?? 0,
+      timerTargetEpoch: sched?.targetTime ?? 0,
+    );
+  });
 
   return controller;
 });

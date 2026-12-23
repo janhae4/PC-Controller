@@ -10,7 +10,9 @@ import '../controllers/settings_controller.dart';
 /// Clean cross-platform Settings screen supporting Porcelain Light, Obsidian Dark,
 /// and System appearance modes with Material 3 primitives.
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+  final bool embedded;
+
+  const SettingsScreen({super.key, this.embedded = false});
 
   static Future<void> show(BuildContext context) {
     return Navigator.of(context).push(
@@ -256,21 +258,42 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text('Settings'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: p.border),
-        ),
-      ),
+      appBar: embedded
+          ? null
+          : AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: const Text('Settings'),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Divider(height: 1, thickness: 1, color: p.border),
+              ),
+            ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 20, 16, bottomPadding + 32),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          embedded ? 12 : 20,
+          16,
+          bottomPadding + 32,
+        ),
         children: [
+          if (embedded) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                'Bảo mật & Giao diện',
+                style: TextStyle(
+                  color: p.textPrimary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
+                ),
+              ),
+            ),
+          ],
           // 0. APPEARANCE
           const AppSectionLabel(title: 'Appearance'),
           AppSurfaceCard(
@@ -315,6 +338,76 @@ class SettingsScreen extends ConsumerWidget {
                 _ThemeModeSegmentedControl(
                   selectedMode: state.themeMode,
                   onChanged: (mode) => controller.setThemeMode(mode),
+                ),
+                const SizedBox(height: 14),
+                Divider(height: 1, thickness: 1, color: p.border),
+                const SizedBox(height: 12),
+                Text(
+                  'Style Preset',
+                  style: TextStyle(
+                    color: p.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: AppThemePreset.values.map((preset) {
+                    final selected = state.themePreset == preset;
+                    final swatch = AppPalette.resolve(
+                      preset,
+                      p.brightness,
+                    ).accent;
+                    return Material(
+                      color: selected ? p.accentSoft : p.surfaceRecessed,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: selected ? p.accentBorder : p.border,
+                          width: 1,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          HapticEngine.tileTap();
+                          controller.setThemePreset(preset);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: swatch,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                preset.displayName,
+                                style: TextStyle(
+                                  color:
+                                      selected ? p.accent : p.textPrimary,
+                                  fontSize: 12.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ],
             ),

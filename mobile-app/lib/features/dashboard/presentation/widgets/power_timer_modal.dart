@@ -51,7 +51,8 @@ class PowerTimerModal extends StatefulWidget {
 class _PowerTimerModalState extends State<PowerTimerModal> {
   String _selectedMode = 'sleep';
   int _selectedMinutes = 30;
-  final List<int> _presetMinutes = [15, 30, 45, 60, 90, 120];
+  static const int _minMinutes = 5;
+  static const int _maxMinutes = 180;
 
   Color _accentColor(AppPalette p) {
     switch (_selectedMode) {
@@ -288,99 +289,73 @@ class _PowerTimerModalState extends State<PowerTimerModal> {
             ),
           ),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
 
-          // Preset Duration Chips
-          Center(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: _presetMinutes.map((mins) {
-                final isSelected = mins == _selectedMinutes;
-                return Material(
-                  color: isSelected
-                      ? accent.withValues(alpha: p.isDark ? 0.20 : 0.14)
-                      : p.surfaceElevated,
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: isSelected
-                          ? accent.withValues(alpha: 0.65)
-                          : p.border,
-                      width: 1,
+          // Tactile Duration Slider (5m -> 180m, 5m detents)
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(
+              color: p.surfaceElevated,
+              borderRadius: BorderRadius.circular(p.radiusCard),
+              border: Border.all(color: p.border, width: 1),
+            ),
+            child: Column(
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 6,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 10,
                     ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 18,
+                    ),
+                    activeTrackColor: accent,
+                    inactiveTrackColor: p.surfaceRecessed,
+                    thumbColor: accent,
+                    overlayColor: accent.withValues(alpha: 0.18),
+                    activeTickMarkColor: Colors.transparent,
+                    inactiveTickMarkColor: Colors.transparent,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () {
-                      HapticEngine.selection();
-                      setState(() => _selectedMinutes = mins);
+                  child: Slider(
+                    value: _selectedMinutes
+                        .clamp(_minMinutes, _maxMinutes)
+                        .toDouble(),
+                    min: _minMinutes.toDouble(),
+                    max: _maxMinutes.toDouble(),
+                    divisions: (_maxMinutes - _minMinutes) ~/ 5,
+                    onChanged: (val) {
+                      final next = ((val / 5).round() * 5)
+                          .clamp(_minMinutes, _maxMinutes);
+                      if (next != _selectedMinutes) {
+                        HapticEngine.sliderTick();
+                        setState(() => _selectedMinutes = next);
+                      }
                     },
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 58,
-                        minHeight: 40,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 9,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '${mins}m',
-                        style: TextStyle(
-                          color: isSelected ? accent : p.textPrimary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: AppTheme.tabularFigures,
-                        ),
-                      ),
-                    ),
                   ),
-                );
-              }).toList(),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      for (final mark in const ['5m', '45m', '90m', '135m', '180m'])
+                        Text(
+                          mark,
+                          style: AppTheme.monoStyle(
+                            color: p.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
 
-          const SizedBox(height: 14),
-
-          // Fine Adjustment Row (-5m / +5m / +15m)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _DeltaPill(
-                label: '−5m',
-                onTap: () {
-                  HapticEngine.light();
-                  setState(() {
-                    _selectedMinutes = (_selectedMinutes - 5).clamp(5, 240);
-                  });
-                },
-              ),
-              const SizedBox(width: 10),
-              _DeltaPill(
-                label: '+5m',
-                onTap: () {
-                  HapticEngine.light();
-                  setState(() {
-                    _selectedMinutes = (_selectedMinutes + 5).clamp(5, 240);
-                  });
-                },
-              ),
-              const SizedBox(width: 10),
-              _DeltaPill(
-                label: '+15m',
-                onTap: () {
-                  HapticEngine.light();
-                  setState(() {
-                    _selectedMinutes = (_selectedMinutes + 15).clamp(5, 240);
-                  });
-                },
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
 
           // Primary Start Timer Button
           SizedBox(
@@ -475,43 +450,6 @@ class _ModeSegment extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DeltaPill extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _DeltaPill({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-
-    return Material(
-      color: p.surfaceElevated,
-      shape: StadiumBorder(
-        side: BorderSide(color: p.border, width: 1),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 54, minHeight: 38),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: p.textSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              fontFeatures: AppTheme.tabularFigures,
             ),
           ),
         ),

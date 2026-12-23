@@ -102,14 +102,57 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
       lastPairedMac: mac,
     );
 
-    // Listen to discovery stream and update online status
+    // Listen to discovery stream and update online status / DHCP IP changes
     _scanner.devicesStream.listen((devices) {
-      final isOnline = state.lastPairedHost != null &&
-          devices.any((d) => d.ip == state.lastPairedHost || d.host == state.lastPairedHost);
-      state = state.copyWith(
-        devices: devices,
-        isRecentOnline: isOnline ? true : state.isRecentOnline,
-      );
+      DiscoveredDevice? matchedRecent;
+      for (final d in devices) {
+        final sameIp = state.lastPairedHost != null &&
+            (d.ip == state.lastPairedHost || d.host == state.lastPairedHost);
+        final sameMac = state.lastPairedMac != null &&
+            state.lastPairedMac!.isNotEmpty &&
+            d.mac != null &&
+            d.mac!.toLowerCase() == state.lastPairedMac!.toLowerCase();
+        final savedName = state.lastPairedName?.trim() ?? '';
+        final hasRealSavedName = savedName.isNotEmpty &&
+            !savedName.startsWith('PC (') &&
+            savedName != 'My PC';
+        final sameName = hasRealSavedName &&
+            (d.name.toLowerCase() == savedName.toLowerCase() ||
+                d.host.toLowerCase() == savedName.toLowerCase());
+
+        if (sameIp || sameMac || sameName) {
+          matchedRecent = d;
+          break;
+        }
+      }
+
+      if (matchedRecent != null) {
+        final ipChanged = matchedRecent.ip != state.lastPairedHost;
+        final hasBetterName = !matchedRecent.name.startsWith('PC (') &&
+            matchedRecent.name != state.lastPairedName;
+        if (ipChanged || hasBetterName) {
+          _tokenStorage.savePairedPC(
+            host: matchedRecent.ip,
+            port: matchedRecent.port,
+            hostName: hasBetterName ? matchedRecent.name : state.lastPairedName,
+            macAddress: matchedRecent.mac ?? state.lastPairedMac,
+            fingerprint: matchedRecent.fingerprint,
+          );
+        }
+        state = state.copyWith(
+          devices: devices,
+          lastPairedHost: matchedRecent.ip,
+          lastPairedPort: matchedRecent.port,
+          lastPairedName:
+              hasBetterName ? matchedRecent.name : state.lastPairedName,
+          isRecentOnline: true,
+        );
+      } else {
+        state = state.copyWith(
+          devices: devices,
+          isRecentOnline: devices.isEmpty ? state.isRecentOnline : false,
+        );
+      }
     });
 
     startDiscovery();
@@ -212,20 +255,23 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         final authResult = await _wsClient.authenticate(token);
         if (authResult.success) {
           final macToSave = authResult.mac ?? state.lastPairedMac;
-          if (authResult.mac != null && authResult.mac!.isNotEmpty) {
-            await _tokenStorage.savePairedPC(
-              host: host,
-              port: port,
-              macAddress: authResult.mac,
-              hostName: state.lastPairedName,
-              fingerprint: fingerprint,
-            );
-          }
+          final resolvedName =
+              (authResult.hostName != null && authResult.hostName!.isNotEmpty)
+                  ? authResult.hostName!
+                  : state.lastPairedName;
+          await _tokenStorage.savePairedPC(
+            host: host,
+            port: port,
+            macAddress: macToSave,
+            hostName: resolvedName,
+            fingerprint: fingerprint,
+          );
           await HapticEngine.success();
           state = state.copyWith(
             isConnecting: false,
             isRecentOnline: true,
             lastPairedMac: macToSave,
+            lastPairedName: resolvedName,
           );
           return true;
         } else {
@@ -261,7 +307,11 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
     }
   }
 
-  Future<bool> pairWithPin(String pin, {DiscoveredDevice? targetDevice}) async {
+  Future<bool> pairWithPin(
+    String pin, {
+    DiscoveredDevice? targetDevice,
+    VoidCallback? onAwaitingApproval,
+  }) async {
     final device = targetDevice ?? state.selectedDevice;
     if (device == null) {
       state = state.copyWith(errorMessage: 'No target PC selected');
@@ -289,6 +339,7 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         pin,
         clientName: customName,
         clientDeviceId: clientDeviceId,
+        onAwaitingApproval: onAwaitingApproval,
       );
 
       debugPrint('Pairing result: success=${result.success}, message=${result.message}, token=${result.token}');
@@ -300,11 +351,15 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
         // 3. Persist credentials, TLS fingerprint, and MAC address
         final activeFp = _wsClient.currentFingerprint ?? device.fingerprint;
         final macToSave = result.mac ?? device.mac ?? state.lastPairedMac;
+        final resolvedName =
+            (result.hostName != null && result.hostName!.isNotEmpty)
+                ? result.hostName!
+                : device.name;
         await _tokenStorage.saveToken(result.token!);
         await _tokenStorage.savePairedPC(
           host: device.ip,
           port: device.port,
-          hostName: device.name,
+          hostName: resolvedName,
           fingerprint: activeFp,
           macAddress: macToSave,
         );
@@ -315,7 +370,7 @@ class DiscoveryController extends StateNotifier<DiscoveryState> {
           isRecentOnline: true,
           lastPairedHost: device.ip,
           lastPairedPort: device.port,
-          lastPairedName: device.name,
+          lastPairedName: resolvedName,
           lastPairedMac: macToSave,
         );
         return true;

@@ -23,37 +23,38 @@ class NetworkTriggerService {
   /// Starts monitoring network state transitions.
   void startMonitoring() {
     _subscription?.cancel();
+    _connectivity.checkConnectivity().then((initial) {
+      _wasWifiConnected = _hasWifi(initial);
+    }).catchError((_) {});
     _subscription = _connectivity.onConnectivityChanged.listen(_handleConnectivityChange);
   }
 
-  void _handleConnectivityChange(dynamic result) async {
-    // connectivity_plus 6.x can emit List<ConnectivityResult> or ConnectivityResult
-    List<ConnectivityResult> results = [];
+  bool _hasWifi(dynamic result) {
     if (result is List<ConnectivityResult>) {
-      results = result;
-    } else if (result is ConnectivityResult) {
-      results = [result];
+      return result.contains(ConnectivityResult.wifi);
     }
+    return result == ConnectivityResult.wifi;
+  }
 
-    final isWifi = results.contains(ConnectivityResult.wifi);
+  void _handleConnectivityChange(dynamic result) async {
+    final isWifi = _hasWifi(result);
     final isAutoLockArmed = await _tokenStorage.isAutoLockArmed();
 
-    // Trigger Layer 1 Emergency Lock if user just disconnected from Wi-Fi while armed
+    // Trigger Layer 1 Emergency Sleep if user just disconnected from Wi-Fi while armed
     if (_wasWifiConnected && !isWifi && isAutoLockArmed) {
-      _triggerEmergencyLock();
+      _triggerEmergencySleep();
     }
 
     _wasWifiConnected = isWifi;
   }
 
-  void _triggerEmergencyLock() {
+  void _triggerEmergencySleep() {
     // If phone has already disconnected from Wi-Fi, the route to PC LAN IP is broken.
     // The desktop WatchdogService (Dead Man's Switch) actively monitors heartbeats
-    // and physically auto-locks the workstation when heartbeats cease.
+    // and puts the workstation to sleep when heartbeats cease.
     try {
       if (_wsClient.isAuthenticated) {
-        final lockEnv = MessageEnvelope.powerLock();
-        _wsClient.send(lockEnv);
+        _wsClient.send(MessageEnvelope.powerSleep());
       }
     } catch (_) {
       // Route broken: Handled by desktop WatchdogService
