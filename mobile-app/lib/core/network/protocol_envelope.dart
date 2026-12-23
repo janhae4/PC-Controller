@@ -49,6 +49,9 @@ class Action {
   static const String mediaPrev = 'media_prev';
   static const String mediaSeekForward = 'media_seek_forward';
   static const String mediaSeekBackward = 'media_seek_backward';
+  static const String mediaSeekTo = 'media_seek_to';
+  static const String mediaRepeat = 'media_repeat';
+  static const String mediaShuffle = 'media_shuffle';
   static const String mediaStop = 'media_stop';
   static const String getMediaInfo = 'get_media_info';
 
@@ -64,6 +67,8 @@ class Action {
   // Clipboard Actions
   static const String setClipboard = 'set_clipboard';
   static const String getClipboard = 'get_clipboard';
+  static const String setClipboardImage = 'set_clipboard_image';
+  static const String getScreenshot = 'get_screenshot';
 
   // Process & Window Management
   static const String launchApp = 'launch_app';
@@ -383,6 +388,28 @@ class MessageEnvelope {
     );
   }
 
+  factory MessageEnvelope.mediaSeekTo(double positionSeconds) {
+    return MessageEnvelope.command(
+      topic: Topic.media,
+      action: Action.mediaSeekTo,
+      payload: {'position': positionSeconds},
+    );
+  }
+
+  factory MessageEnvelope.mediaRepeat() {
+    return MessageEnvelope.command(
+      topic: Topic.media,
+      action: Action.mediaRepeat,
+    );
+  }
+
+  factory MessageEnvelope.mediaShuffle() {
+    return MessageEnvelope.command(
+      topic: Topic.media,
+      action: Action.mediaShuffle,
+    );
+  }
+
   factory MessageEnvelope.mediaStop() {
     return MessageEnvelope.command(
       topic: Topic.media,
@@ -496,6 +523,23 @@ class MessageEnvelope {
     );
   }
 
+  factory MessageEnvelope.setClipboardImage(String base64Image) {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.clipboard,
+      action: Action.setClipboardImage,
+      payload: {'image_base64': base64Image},
+    );
+  }
+
+  factory MessageEnvelope.getScreenshot() {
+    return MessageEnvelope(
+      type: MessageType.command,
+      topic: Topic.clipboard,
+      action: Action.getScreenshot,
+    );
+  }
+
   factory MessageEnvelope.launchApp(String appId) {
     return MessageEnvelope(
       type: MessageType.command,
@@ -546,6 +590,7 @@ class MessageEnvelope {
           expiresIn: payload['expires_in'] as int?,
           message: payload['message'] as String?,
           mac: payload['mac'] as String?,
+          hostName: (payload['host_name'] ?? payload['hostname']) as String?,
         );
       } else if (type == MessageType.error) {
         return AuthResult(
@@ -567,6 +612,9 @@ class MediaInfo {
   final String playbackStatus;
   final double position;
   final double duration;
+  final String? thumbnailBase64;
+  final String repeatMode;
+  final bool isShuffle;
 
   const MediaInfo({
     this.title = '',
@@ -576,6 +624,9 @@ class MediaInfo {
     this.playbackStatus = '',
     this.position = 0.0,
     this.duration = 0.0,
+    this.thumbnailBase64,
+    this.repeatMode = 'none',
+    this.isShuffle = false,
   });
 
   factory MediaInfo.fromJson(Map<String, dynamic> json) {
@@ -587,11 +638,15 @@ class MediaInfo {
       playbackStatus: json['playback_status'] as String? ?? '',
       position: (json['position'] as num?)?.toDouble() ?? 0.0,
       duration: (json['duration'] as num?)?.toDouble() ?? 0.0,
+      thumbnailBase64: json['thumbnail_base64'] as String?,
+      repeatMode: json['repeat_mode'] as String? ?? 'none',
+      isShuffle: json['is_shuffle'] as bool? ?? false,
     );
   }
 }
 
 class SystemStats {
+  final String? hostName;
   final double cpu;
   final double ram;
   final String activeApp;
@@ -602,6 +657,7 @@ class SystemStats {
   final ScheduledPowerState? scheduledPower;
 
   const SystemStats({
+    this.hostName,
     this.cpu = 0.0,
     this.ram = 0.0,
     this.activeApp = '',
@@ -614,6 +670,7 @@ class SystemStats {
 
   factory SystemStats.fromJson(Map<String, dynamic> json) {
     return SystemStats(
+      hostName: (json['host_name'] ?? json['hostname']) as String?,
       cpu: (json['cpu'] as num?)?.toDouble() ?? 0.0,
       ram: (json['ram'] as num?)?.toDouble() ?? 0.0,
       activeApp: json['active_app'] as String? ?? '',
@@ -690,6 +747,7 @@ class AuthResult {
   final String? errorCode;
   final String? message;
   final String? mac;
+  final String? hostName;
 
   const AuthResult({
     required this.success,
@@ -698,5 +756,6 @@ class AuthResult {
     this.errorCode,
     this.message,
     this.mac,
+    this.hostName,
   });
 }

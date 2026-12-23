@@ -83,6 +83,15 @@ class HapticEngine {
     }
   }
 
+  /// Crisp tactile click for 1x1 Origin Atomic Klotski tiles & quick shortcuts.
+  static Future<void> tileTap() => light();
+
+  /// Fine tick for Fluid Vertical Volume Pill & trackpad detents.
+  static Future<void> sliderTick() => selection();
+
+  /// Pronounced feedback for destructive / security actions (Lock, Sleep, Power).
+  static Future<void> criticalAction() => heavy();
+
   /// Double-pulse vibration for successful operations (Pairing complete).
   static Future<void> success() async {
     if (_intensity == 'off') return;

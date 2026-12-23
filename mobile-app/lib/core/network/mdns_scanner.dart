@@ -104,6 +104,10 @@ class MdnsScanner {
     if (_isScanning) return;
     _isScanning = true;
 
+    // Clear stale/unreachable PCs from prior scans or old DHCP leases
+    _devices.clear();
+    _deviceStreamController.add(const []);
+
     debugPrint('[Discovery] 🔍 Starting discovery scan for PC Controllers...');
 
     // 1. Handle Web Browser Sandbox Environment
@@ -342,31 +346,56 @@ class MdnsScanner {
       String deviceHost = ip;
       String deviceOs = 'windows';
       String deviceVersion = '1.0.0';
+      bool isTls = true;
 
-      // Attempt to fetch detailed PC info (real hostname) from HTTP /api/v1/info endpoint
-      try {
-        final client = HttpClient();
-        client.connectionTimeout = const Duration(milliseconds: 600);
-        final request = await client.getUrl(Uri.parse('http://$ip:$port/api/v1/info'));
-        final response = await request.close().timeout(const Duration(milliseconds: 600));
-        if (response.statusCode == 200) {
-          final body = await response.transform(utf8.decoder).join();
-          final data = jsonDecode(body) as Map<String, dynamic>;
-          if (data['name'] != null && data['name'].toString().isNotEmpty) {
-            deviceName = data['name'].toString();
+      // Fetch real PC hostname from HTTPS /api/v1/info (HostServerService uses TLS),
+      // falling back to plain HTTP only if TLS fails.
+      Future<Map<String, dynamic>?> fetchInfo(String scheme) async {
+        final client = HttpClient()
+          ..connectionTimeout = const Duration(milliseconds: 700)
+          ..badCertificateCallback = (_, __, ___) => true;
+        try {
+          final request = await client
+              .getUrl(Uri.parse('$scheme://$ip:$port/api/v1/info'))
+              .timeout(const Duration(milliseconds: 700));
+          final response =
+              await request.close().timeout(const Duration(milliseconds: 700));
+          if (response.statusCode == 200) {
+            final body = await response.transform(utf8.decoder).join();
+            final parsed = jsonDecode(body);
+            if (parsed is Map<String, dynamic>) return parsed;
           }
-          if (data['hostname'] != null && data['hostname'].toString().isNotEmpty) {
-            deviceHost = data['hostname'].toString();
-          }
-          if (data['os'] != null) {
-            deviceOs = data['os'].toString();
-          }
-          if (data['version'] != null) {
-            deviceVersion = data['version'].toString();
-          }
+        } catch (_) {
+        } finally {
+          client.close(force: true);
         }
-        client.close();
-      } catch (_) {}
+        return null;
+      }
+
+      Map<String, dynamic>? data = await fetchInfo('https');
+      if (data == null) {
+        data = await fetchInfo('http');
+        if (data != null) isTls = false;
+      }
+
+      if (data != null) {
+        final rawName = data['name']?.toString().trim();
+        final rawHost = data['hostname']?.toString().trim();
+        if (rawName != null && rawName.isNotEmpty) {
+          deviceName = rawName;
+        } else if (rawHost != null && rawHost.isNotEmpty) {
+          deviceName = rawHost;
+        }
+        if (rawHost != null && rawHost.isNotEmpty) {
+          deviceHost = rawHost;
+        }
+        if (data['os'] != null) {
+          deviceOs = data['os'].toString();
+        }
+        if (data['version'] != null) {
+          deviceVersion = data['version'].toString();
+        }
+      }
 
       final device = DiscoveredDevice(
         id: '$ip:$port',
@@ -376,10 +405,21 @@ class MdnsScanner {
         port: port,
         os: deviceOs,
         version: deviceVersion,
+        tls: isTls,
         lastSeen: DateTime.now(),
       );
 
-      final isNew = !_devices.containsKey(device.id);
+      // Remove any stale entry for the same PC hostname on a different old IP
+      if (deviceHost != ip && deviceHost.isNotEmpty) {
+        _devices.removeWhere(
+          (existingId, existing) =>
+              existingId != device.id &&
+              existing.host.toLowerCase() == deviceHost.toLowerCase(),
+        );
+      }
+
+      final isNew = !_devices.containsKey(device.id) ||
+          _devices[device.id]?.name != device.name;
       _devices[device.id] = device;
 
       if (isNew) {
@@ -387,7 +427,7 @@ class MdnsScanner {
         debugPrint('[Discovery] ✨ PC FOUND via Subnet Probe:');
         debugPrint('   * Name:     ${device.name}');
         debugPrint('   * Hostname: ${device.host}');
-        debugPrint('   * Endpoint: ws://${device.ip}:${device.port}/ws');
+        debugPrint('   * Endpoint: ${device.wsUrl}');
         debugPrint('====================================================');
         _deviceStreamController.add(_devices.values.toList());
       }

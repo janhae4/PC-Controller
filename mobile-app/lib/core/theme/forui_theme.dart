@@ -9,16 +9,39 @@ class AdaptiveScrollBehavior extends MaterialScrollBehavior {
 /// Legacy alias kept for compatibility.
 typedef IosScrollBehavior = AdaptiveScrollBehavior;
 
-/// Clean Cross-Platform Theme System (Light "Porcelain" & Dark "Obsidian").
-/// Refined minimalist geometry, platform-native Material 3 affordances on Android,
-/// crisp typography, and WCAG AA contrast across both themes.
+/// Design System Theme Builder for PC Controller.
+/// Defaults to **Origin Atomic** (Be Vietnam Pro + JetBrains Mono, 20px squircle cards,
+/// 15px controls, WCAG AA >= 4.5:1 contrast) and supports Dark & Light modes across all
+/// 4 theme presets (`origin`, `studio`, `quiet`, `sentinel`).
 class AppTheme {
+  static const String uiFontFamily = 'BeVietnamPro';
+  static const String monoFontFamily = 'JetBrainsMono';
+
   static const List<FontFeature> tabularFigures = [
     FontFeature.tabularFigures(),
   ];
 
+  /// Monospace helper for PINs, IPs, SAS codes, timers, and volume percentages.
+  static TextStyle monoStyle({
+    required Color color,
+    double fontSize = 13,
+    FontWeight fontWeight = FontWeight.w500,
+    double? letterSpacing,
+    double? height,
+  }) {
+    return TextStyle(
+      fontFamily: monoFontFamily,
+      color: color,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      height: height,
+      fontFeatures: tabularFigures,
+    );
+  }
+
   static ShapeBorder cardShape({
-    double radius = 16,
+    double radius = 20,
     BorderSide side = BorderSide.none,
   }) {
     return RoundedRectangleBorder(
@@ -27,15 +50,21 @@ class AppTheme {
     );
   }
 
-  /// Legacy helper alias mapped to clean 16px rounded card shape.
+  /// Legacy helper alias mapped to Origin Atomic squircle card shape.
   static ShapeBorder squircleShape({
-    double radius = 16,
+    double radius = 20,
     BorderSide side = BorderSide.none,
   }) =>
       cardShape(radius: radius, side: side);
 
-  static ThemeData get lightTheme => _buildTheme(AppPalette.light);
-  static ThemeData get darkTheme => _buildTheme(AppPalette.dark);
+  static ThemeData get lightTheme => lightThemeFor(AppThemePreset.origin);
+  static ThemeData get darkTheme => darkThemeFor(AppThemePreset.origin);
+
+  static ThemeData lightThemeFor(AppThemePreset preset) =>
+      _buildTheme(AppPalette.resolve(preset, Brightness.light));
+
+  static ThemeData darkThemeFor(AppThemePreset preset) =>
+      _buildTheme(AppPalette.resolve(preset, Brightness.dark));
 
   static ThemeData _buildTheme(AppPalette p) {
     final isDark = p.isDark;
@@ -44,8 +73,8 @@ class AppTheme {
       primary: p.accent,
       onPrimary: p.onAccent,
       secondary: p.teal,
-      onSecondary: Colors.white,
-      error: p.danger,
+      onSecondary: isDark ? const Color(0xFF06131C) : Colors.white,
+      error: p.dangerSolid,
       onError: Colors.white,
       surface: p.surface,
       onSurface: p.textPrimary,
@@ -57,6 +86,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: p.brightness,
+      fontFamily: uiFontFamily,
       colorScheme: colorScheme,
       extensions: [p],
       scaffoldBackgroundColor: p.canvas,
@@ -68,7 +98,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(p.radiusCard),
           side: BorderSide(color: p.border, width: 1),
         ),
       ),
@@ -79,6 +109,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -92,16 +123,18 @@ class AppTheme {
         elevation: isDark ? 0 : 8,
         shadowColor: p.shadow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(p.radiusFrame),
           side: BorderSide(color: p.border, width: 1),
         ),
         titleTextStyle: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textSecondary,
           fontSize: 14,
           height: 1.45,
@@ -112,22 +145,25 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: p.surface,
         elevation: isDark ? 0 : 12,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(p.radiusFrame + 2),
+          ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? p.surfaceElevated : const Color(0xFF1F2937),
+        backgroundColor: isDark ? p.surfaceElevated : const Color(0xFF171A22),
         elevation: 4,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(p.radiusControl),
           side: isDark
               ? BorderSide(color: p.border, width: 1)
               : BorderSide.none,
         ),
         contentTextStyle: const TextStyle(
-          color: Colors.white,
+          fontFamily: uiFontFamily,
+          color: Color(0xFFF5F7FA),
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
@@ -137,12 +173,13 @@ class AppTheme {
           backgroundColor: p.accent,
           foregroundColor: p.onAccent,
           textStyle: const TextStyle(
+            fontFamily: uiFontFamily,
             fontWeight: FontWeight.w600,
             fontSize: 14.5,
             letterSpacing: -0.15,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(p.radiusControl),
           ),
           elevation: 0,
           minimumSize: const Size(48, 46),
@@ -154,12 +191,13 @@ class AppTheme {
           foregroundColor: p.textPrimary,
           side: BorderSide(color: p.borderStrong, width: 1),
           textStyle: const TextStyle(
+            fontFamily: uiFontFamily,
             fontWeight: FontWeight.w600,
             fontSize: 14.5,
             letterSpacing: -0.15,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(p.radiusControl),
           ),
           minimumSize: const Size(48, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -169,22 +207,23 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: p.accent,
           textStyle: const TextStyle(
+            fontFamily: uiFontFamily,
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(p.radiusControl),
           ),
         ),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
-          return isDark ? const Color(0xFF9CA3B0) : const Color(0xFF6B7280);
+          if (states.contains(WidgetState.selected)) return p.onAccent;
+          return isDark ? p.textSecondary : p.textMuted;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return p.accent;
-          return p.surfaceElevated;
+          return p.surfaceRecessed;
         }),
         trackOutlineColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.transparent;
@@ -194,29 +233,29 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: p.surfaceElevated,
-        hintStyle: TextStyle(color: p.textMuted, fontSize: 14.5),
+        fillColor: p.surfaceRecessed,
+        hintStyle: TextStyle(color: p.textMuted, fontSize: 14),
         labelStyle: TextStyle(color: p.textSecondary, fontSize: 14),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(p.radiusControl),
           borderSide: BorderSide(color: p.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(p.radiusControl),
           borderSide: BorderSide(color: p.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(p.radiusControl),
           borderSide: BorderSide(color: p.accent, width: 1.5),
         ),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: p.accent,
-        inactiveTrackColor: p.surfaceElevated,
-        thumbColor: Colors.white,
-        overlayColor: p.accent.withValues(alpha: 0.14),
+        inactiveTrackColor: p.surfaceRecessed,
+        thumbColor: isDark ? p.textPrimary : Colors.white,
+        overlayColor: p.accentSoft,
         trackHeight: 6,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
       ),
@@ -227,6 +266,7 @@ class AppTheme {
       ),
       textTheme: TextTheme(
         displaySmall: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 28,
           fontWeight: FontWeight.w700,
@@ -234,51 +274,57 @@ class AppTheme {
           height: 1.18,
         ),
         headlineMedium: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.35,
         ),
         titleLarge: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 17,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.25,
         ),
         titleMedium: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 15,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.15,
         ),
         bodyLarge: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textPrimary,
           fontSize: 15,
           letterSpacing: -0.1,
         ),
         bodyMedium: TextStyle(
+          fontFamily: uiFontFamily,
           color: p.textSecondary,
-          fontSize: 13.5,
+          fontSize: 14,
         ),
         labelSmall: TextStyle(
-          color: p.textSecondary,
+          fontFamily: uiFontFamily,
+          color: p.textMuted,
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
+          letterSpacing: 0.4,
         ),
       ),
     );
   }
 }
 
-/// Clean adaptive surface card (single elevation rule: crisp 1px border in dark,
-/// soft borderless shadow or hairline in light — never nested ghost cards).
+/// Clean adaptive surface card (crisp 1px border in dark with no colored glow,
+/// subtle neutral elevation in light). Uses `palette.radiusCard` when `radius` is omitted.
 class AppSurfaceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final Color? color;
   final Color? borderColor;
-  final double radius;
+  final double? radius;
   final bool elevated;
 
   const AppSurfaceCard({
@@ -287,30 +333,22 @@ class AppSurfaceCard extends StatelessWidget {
     this.padding,
     this.color,
     this.borderColor,
-    this.radius = 16,
+    this.radius,
     this.elevated = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bg = color ?? p.surface;
+    final bg = color ?? (elevated ? p.surfaceElevated : p.surface);
     final border = borderColor ?? p.border;
+    final effectiveRadius = radius ?? p.radiusCard;
 
     return Container(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(effectiveRadius),
         border: Border.all(color: border, width: 1),
-        boxShadow: !p.isDark
-            ? [
-                BoxShadow(
-                  color: p.shadow,
-                  blurRadius: elevated ? 16 : 8,
-                  offset: Offset(0, elevated ? 4 : 2),
-                ),
-              ]
-            : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
@@ -329,7 +367,7 @@ class IosSquircleCard extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final Color? color;
   final Color? borderColor;
-  final double radius;
+  final double? radius;
   final bool frosted;
 
   const IosSquircleCard({
@@ -338,7 +376,7 @@ class IosSquircleCard extends StatelessWidget {
     this.padding,
     this.color,
     this.borderColor,
-    this.radius = 16,
+    this.radius,
     this.frosted = false,
   });
 
@@ -348,14 +386,14 @@ class IosSquircleCard extends StatelessWidget {
       padding: padding,
       color: color,
       borderColor: borderColor,
-      radius: radius > 18 ? 16 : radius,
+      radius: radius,
       elevated: frosted,
       child: child,
     );
   }
 }
 
-/// Clean 44x44+ Material-native icon button that adapts to Light & Dark themes.
+/// Clean 44x44+ icon button that adapts to Light & Dark themes.
 class AppIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -443,7 +481,7 @@ class IosGlassIconButton extends StatelessWidget {
   }
 }
 
-/// Subtle tinted icon container (modern cross-platform aesthetic, not solid Apple squares).
+/// Subtle tinted icon container matching Origin Atomic squircle badges.
 class AppIconBadge extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -469,7 +507,7 @@ class AppIconBadge extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: filled ? color : color.withValues(alpha: tintAlpha),
-        borderRadius: BorderRadius.circular(size * 0.28),
+        borderRadius: BorderRadius.circular(size * 0.3),
       ),
       alignment: Alignment.center,
       child: Icon(
@@ -529,7 +567,7 @@ class AppSectionLabel extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: TextStyle(
-          color: p.textSecondary,
+          color: p.textMuted,
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
@@ -595,29 +633,33 @@ class AppSheetContainer extends StatelessWidget {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: backgroundColor ?? p.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: p.border, width: 1),
-          left: BorderSide(color: p.border, width: 1),
-          right: BorderSide(color: p.border, width: 1),
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: backgroundColor ?? p.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(p.radiusFrame + 2),
+          ),
+          border: Border(
+            top: BorderSide(color: p.border, width: 1),
+            left: BorderSide(color: p.border, width: 1),
+            right: BorderSide(color: p.border, width: 1),
+          ),
+          boxShadow: !p.isDark
+              ? [
+                  BoxShadow(
+                    color: p.shadow,
+                    blurRadius: 18,
+                    offset: const Offset(0, -4),
+                  ),
+                ]
+              : null,
         ),
-        boxShadow: !p.isDark
-            ? [
-                BoxShadow(
-                  color: p.shadow,
-                  blurRadius: 24,
-                  offset: const Offset(0, -6),
-                ),
-              ]
-            : null,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: inner,
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: inner,
+        ),
       ),
     );
   }
@@ -643,7 +685,7 @@ void showAppToast(
     SnackBar(
       duration: duration,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      backgroundColor: p.isDark ? p.surfaceElevated : const Color(0xFF1F2937),
+      backgroundColor: p.isDark ? p.surfaceElevated : const Color(0xFF171A22),
       content: Row(
         children: [
           if (icon != null) ...[
@@ -654,7 +696,7 @@ void showAppToast(
             child: Text(
               message,
               style: const TextStyle(
-                color: Colors.white,
+                color: Color(0xFFF5F7FA),
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
               ),

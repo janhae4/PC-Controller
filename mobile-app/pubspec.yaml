@@ -37,6 +37,9 @@ dependencies:
   open_filex: ^4.5.0
   url_launcher: ^6.3.0
   mobile_scanner: ^5.2.3
+  image_picker: ^1.1.2
+  home_widget: ^0.7.0
+  material_ui: ^0.0.1
 
 dev_dependencies:
   flutter_test:
@@ -45,3 +48,20 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+          weight: 700
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700

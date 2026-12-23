@@ -277,6 +277,7 @@ class WebSocketClient {
     String? clientName,
     String? os,
     String? clientDeviceId,
+    VoidCallback? onAwaitingApproval,
   }) async {
     debugPrint('Attempting to pair with PIN: $pin, clientName: $clientName, os: $os, deviceId: $clientDeviceId');
     if (_channel == null || _state == WsConnectionState.disconnected) {
@@ -352,6 +353,7 @@ class WebSocketClient {
           );
           debugPrint('Sending SPAKE2+ confirmation: ${confirmEnv.toRawJson()}');
           send(confirmEnv);
+          onAwaitingApproval?.call();
           debugPrint('Waiting for SPAKE2+ pairing approval from server...');
 
           return await _pendingAuthCompleter!.future.timeout(
@@ -379,6 +381,7 @@ class WebSocketClient {
       clientDeviceId: clientDeviceId,
     );
     send(pairEnvelope);
+    onAwaitingApproval?.call();
 
     return _pendingAuthCompleter!.future.timeout(
       const Duration(seconds: 35),
@@ -431,11 +434,42 @@ class WebSocketClient {
     );
   }
 
+  /// Ensures the socket is connected and authenticated (e.g. right after resuming from Android Photo Picker).
+  Future<bool> ensureAuthenticated({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    if (_state == WsConnectionState.authenticated) return true;
+    if (_host == null || _port == null || _token == null || _token!.isEmpty) {
+      return false;
+    }
+
+    if (_state == WsConnectionState.disconnected ||
+        _state == WsConnectionState.error) {
+      _reconnectTimer?.cancel();
+      unawaited(_initiateConnection().catchError((_) {}));
+    }
+
+    try {
+      await stateStream
+          .firstWhere((s) => s == WsConnectionState.authenticated)
+          .timeout(timeout);
+      return true;
+    } catch (_) {
+      return _state == WsConnectionState.authenticated;
+    }
+  }
+
   /// Sends an envelope command and waits for server ACK.
   Future<MessageEnvelope?> sendCommandWithAck(
     MessageEnvelope envelope, {
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    if (envelope.topic != Topic.auth &&
+        _state != WsConnectionState.authenticated) {
+      final ready = await ensureAuthenticated();
+      if (!ready) return null;
+    }
+
     final completer = Completer<MessageEnvelope>();
     _pendingRequests[envelope.id] = completer;
 
