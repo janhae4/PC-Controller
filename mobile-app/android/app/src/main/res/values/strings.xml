@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_quick_deck_desc">PC Quick Deck (4x2): Lock, Mute, Media, Sleep, Power &amp; Volume</string>
+    <string name="widget_power_wol_desc">PC Power &amp; Wake-on-LAN (2x2)</string>
+</resources>

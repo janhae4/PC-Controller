@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="origin_widget_frame_bg">#181B20</color>
+    <color name="origin_widget_tile_bg">#22262E</color>
+    <color name="origin_widget_tile_danger_bg">#26EF4444</color>
+    <color name="origin_widget_recessed_bg">#2C313C</color>
+    <color name="origin_widget_border">#1FFFFFFF</color>
+    <color name="origin_widget_danger_border">#4DEF4444</color>
+    <color name="origin_widget_text_primary">#F3F4F6</color>
+    <color name="origin_widget_text_secondary">#9CA3AF</color>
+    <color name="origin_widget_accent">#E54D1F</color>
+    <color name="origin_widget_accent_soft">#2AE54D1F</color>
+    <color name="origin_widget_on_accent">#FFFFFF</color>
+    <color name="origin_widget_success">#22C55E</color>
+    <color name="origin_widget_warning">#FBBF24</color>
+    <color name="origin_widget_danger">#F87171</color>
+</resources>

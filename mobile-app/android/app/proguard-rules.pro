@@ -34,3 +34,15 @@
 -keep class dev.steenbakker.mobile_scanner.** { *; }
 -dontwarn androidx.camera.**
 -dontwarn dev.steenbakker.mobile_scanner.**
+
+# Android Home Widgets (prevent R8 stripping widget providers, receivers, and overlay activity)
+-keep class com.example.pc_controller_mobile.** { *; }
+-keep class es.antonborri.home_widget.** { *; }
+-dontwarn es.antonborri.home_widget.**
+
+# AndroidX Startup, WorkManager & Room (instantiated via reflection by androidx.startup / WorkDatabase_Impl)
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.work.** { *; }
+-keep class * implements androidx.startup.Initializer { *; }
+-dontwarn androidx.work.**
+-dontwarn androidx.room.**

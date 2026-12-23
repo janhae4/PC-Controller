@@ -44,6 +44,60 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode" />
+
+        <!-- Android Home Screen Widgets (4x2 Quick Deck & 2x2 Power/WoL) -->
+        <activity
+            android:name=".OriginWidgetOverlayActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <receiver
+            android:name=".OriginWidgetActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.pc_controller_mobile.WIDGET_CMD" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".OriginQuickDeckWidgetProvider"
+            android:exported="true"
+            android:label="PC Quick Deck (4x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/origin_quick_deck_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".OriginPowerWolWidgetProvider"
+            android:exported="true"
+            android:label="PC Power &amp; WoL (2x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/origin_power_wol_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="es.antonborri.home_widget.action.BACKGROUND" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name="es.antonborri.home_widget.HomeWidgetBackgroundService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
