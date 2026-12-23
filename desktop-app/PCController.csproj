@@ -60,6 +60,9 @@
     <Content Include="Assets\icon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Assets\Fonts\*.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Assets\tray.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -68,10 +71,10 @@
   <!-- Bundle PCController.Agent side-by-side with PCController.exe in one folder -->
   <Target Name="CopyAgentSideBySide" AfterTargets="Build">
     <PropertyGroup>
-      <AgentOutDirPlatform>PcController.Agent\bin\$(Platform)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</AgentOutDirPlatform>
       <AgentOutDirDefault>PcController.Agent\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</AgentOutDirDefault>
-      <AgentOutDir Condition="Exists('$(AgentOutDirPlatform)PCController.Agent.exe')">$(AgentOutDirPlatform)</AgentOutDir>
-      <AgentOutDir Condition="'$(AgentOutDir)' == '' and Exists('$(AgentOutDirDefault)PCController.Agent.exe')">$(AgentOutDirDefault)</AgentOutDir>
+      <AgentOutDirPlatform>PcController.Agent\bin\$(Platform)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</AgentOutDirPlatform>
+      <AgentOutDir Condition="Exists('$(AgentOutDirDefault)PCController.Agent.exe')">$(AgentOutDirDefault)</AgentOutDir>
+      <AgentOutDir Condition="'$(AgentOutDir)' == '' and Exists('$(AgentOutDirPlatform)PCController.Agent.exe')">$(AgentOutDirPlatform)</AgentOutDir>
     </PropertyGroup>
     <ItemGroup Condition="'$(AgentOutDir)' != ''">
       <AgentRuntimeFiles Include="$(AgentOutDir)PCController.Agent.*" />
@@ -80,5 +83,9 @@
       <AgentRuntimeFiles Include="$(AgentOutDir)System.Security.Cryptography.ProtectedData.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(AgentRuntimeFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'$(AgentOutDir)' != ''" />
+  </Target>
+
+  <Target Name="StopRunningAgentBeforeBuild" BeforeTargets="BeforeBuild">
+    <Exec Command="taskkill /F /IM PCController.exe /IM PCController.Agent.exe &gt;nul 2&gt;&amp;1" IgnoreExitCode="true" />
   </Target>
 </Project>

@@ -1,473 +1,466 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Page
-    x:Class="PcController.WinUI.Pages.OverviewPage"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Background="Transparent">
+<Page FontFamily="{StaticResource OriginUiFontFamily}"
+      x:Class="PcController.WinUI.Pages.OverviewPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="Transparent">
 
-    <ScrollViewer Padding="24,16,24,24" VerticalScrollBarVisibility="Auto">
-        <Grid ColumnSpacing="20" RowSpacing="16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="308" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <!-- LEFT BENTO CARD: Quick Pairing (QR + PIN + TLS SAS) -->
-
-            <StackPanel Spacing="14">
-                <Grid ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Spacing="2">
-                        <TextBlock Text="Quick Pair" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock
-                            Text="Scan with PC Controller Mobile"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                    <Border
-                        Grid.Column="1"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Top"
-                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                        CornerRadius="12"
-                        Padding="8,3">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon Glyph="&#xE72E;" FontSize="11"
-                                Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
-                            <TextBlock
-                                Text="SPAKE2+"
-                                FontSize="11"
-                                FontWeight="SemiBold"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
-
-                <!-- Crisp QR Code Container (Always high-contrast white backing) -->
-                <Border
-                    HorizontalAlignment="Center"
-                    Background="White"
-                    CornerRadius="10"
-                    Padding="12"
-                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                    BorderThickness="1">
-                    <Image
-                        x:Name="QrCodeImage"
-                        Width="208"
-                        Height="208"
-                        Stretch="Uniform" />
-                </Border>
-
-                <!-- 4-Digit PIN Display -->
-                <Border
-                    Background="{ThemeResource LayerFillColorAltBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="14,12">
-                    <StackPanel Spacing="6" HorizontalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8"
-                            HorizontalAlignment="Center">
-                            <TextBlock
-                                Text="PAIRING PIN"
-                                FontSize="11"
-                                FontWeight="SemiBold"
-                                CharacterSpacing="80"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                VerticalAlignment="Center" />
-                            <Border
-                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                CornerRadius="4"
-                                Padding="6,2">
-                                <TextBlock
-                                    x:Name="PinExpiryText"
-                                    Text="24h rotation"
-                                    FontSize="11"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Border>
-                        </StackPanel>
-
-                        <TextBlock
-                            x:Name="PinDisplayText"
-                            Text="----"
-                            FontFamily="Consolas"
-                            FontSize="34"
-                            FontWeight="Bold"
-                            CharacterSpacing="240"
-                            HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Action Buttons -->
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Button
-                        x:Name="CopyPinButton"
-                        Grid.Column="0"
-                        HorizontalAlignment="Stretch"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Click="CopyPinButton_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon x:Name="CopyPinIcon" Glyph="&#xE8C8;" FontSize="14" />
-                            <TextBlock x:Name="CopyPinLabel" Text="Copy PIN" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button
-                        x:Name="RegeneratePinButton"
-                        Grid.Column="1"
-                        HorizontalAlignment="Stretch"
-                        Click="RegeneratePinButton_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                            <TextBlock Text="New PIN" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
-
-                <!-- TLS Safety Code (SAS) -->
-                <Border
-                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                    CornerRadius="8"
-                    Padding="12,10"
-                    ToolTipService.ToolTip="Compare this Safety Code with the one shown on your phone to confirm an encrypted TLS 1.3 connection.">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2">
-                            <TextBlock
-                                Text="TLS Safety Code"
-                                FontSize="11"
-                                FontWeight="SemiBold"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock
-                                x:Name="SasCodeText"
-                                Text="--- - ---"
-                                FontFamily="Consolas"
-                                FontSize="15"
-                                FontWeight="SemiBold" />
-                        </StackPanel>
-                        <TextBlock
-                            x:Name="SasEmojisText"
-                            Grid.Column="1"
-                            Text="🔒 🛡️ 🔑 ⚡"
-                            FontSize="18"
-                            VerticalAlignment="Center" />
-                    </Grid>
-                </Border>
+    <ScrollViewer Padding="28,22,28,28"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="18" MaxWidth="980" HorizontalAlignment="Stretch">
+            <!-- PAGE HEADER -->
+            <StackPanel Spacing="3">
+                <TextBlock
+                    Text="Overview"
+                    FontFamily="{StaticResource OriginDisplayFontFamily}"
+                    FontSize="22"
+                    FontWeight="Bold"
+                    Foreground="{ThemeResource OriginTextPrimaryBrush}"/>
+                <TextBlock
+                    Text="Ghép nối điện thoại trong mạng LAN, theo dõi tài nguyên máy và kiểm soát quyền điều khiển từ xa."
+                    FontFamily="{StaticResource OriginUiFontFamily}"
+                    FontSize="12.5"
+                    Foreground="{ThemeResource OriginTextSecondaryBrush}"
+                    TextWrapping="Wrap"/>
             </StackPanel>
 
-            <!-- RIGHT COLUMN: Telemetry + Quick Controls + Recent Activity -->
-            <StackPanel Grid.Column="1" Spacing="16">
+            <!-- 2-COLUMN STUDIO LAYOUT -->
+            <Grid ColumnSpacing="18" RowSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="292"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
 
-                <!-- 1. LIVE SYSTEM TELEMETRY CARD -->
-
-                <StackPanel Spacing="12">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE9D9;" FontSize="16"
-                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Live System Telemetry"
-                                Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        </StackPanel>
-                        <TextBlock
-                            x:Name="TelemetryMediaBadge"
-                            Grid.Column="1"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextTrimming="CharacterEllipsis" />
-                    </Grid>
-
-                    <Grid ColumnSpacing="10" RowSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!-- CPU -->
-                        <Border
-                            Grid.Column="0"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,10">
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="CPU" FontSize="11.5"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock x:Name="CpuValueText" Text="0%"
-                                    FontWeight="SemiBold"
-                                    FontSize="20" />
-                                <ProgressBar x:Name="CpuProgressBar" Minimum="0" Maximum="100"
-                                    Value="0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- RAM -->
-                        <Border
-                            Grid.Column="1"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,10">
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="Memory" FontSize="11.5"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock x:Name="RamValueText" Text="0%"
-                                    FontWeight="SemiBold"
-                                    FontSize="20" />
-                                <ProgressBar x:Name="RamProgressBar" Minimum="0" Maximum="100"
-                                    Value="0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Volume -->
-                        <Border
-                            Grid.Column="2"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,10">
-                            <StackPanel Spacing="6">
-                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                    <FontIcon x:Name="VolumeIcon" Glyph="&#xE767;" FontSize="11.5"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="Volume" FontSize="11.5"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
-                                <TextBlock x:Name="VolumeValueText" Text="50%"
-                                    FontWeight="SemiBold"
-                                    FontSize="20" />
-                                <ProgressBar x:Name="VolumeProgressBar" Minimum="0" Maximum="100"
-                                    Value="50" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <!-- Active Window Row -->
-                    <Border
-                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                        CornerRadius="6"
-                        Padding="12,8">
-                        <Grid ColumnSpacing="8">
+                <!-- LEFT PANEL: QUICK PAIR (Single Clean Card, Zero Nested Boxes) -->
+                <Border
+                    Grid.Column="0"
+                    VerticalAlignment="Top"
+                    Background="{ThemeResource OriginSurfaceBrush}"
+                    BorderBrush="{ThemeResource OriginBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource OriginFrameCornerRadius}"
+                    Padding="20,18">
+                    <StackPanel Spacing="16">
+                        <!-- Panel Head -->
+                        <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock
                                 Grid.Column="0"
-                                Text="Active Window:"
-                                FontSize="12"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                VerticalAlignment="Center" />
+                                Text="Quick Pair"
+                                FontFamily="{StaticResource OriginUiBoldFontFamily}"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource OriginTextPrimaryBrush}"
+                                VerticalAlignment="Center"/>
                             <TextBlock
-                                x:Name="ActiveWindowText"
+                                x:Name="PinExpiryText"
                                 Grid.Column="1"
-                                Text="Desktop"
-                                FontSize="12"
-                                FontWeight="SemiBold"
-                                TextTrimming="CharacterEllipsis"
-                                VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
-                </StackPanel>
-
-                <!-- 2. QUICK CONTROLS CARD -->
-                <Border
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="20,14">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Quick Controls"
-                            Style="{StaticResource BodyStrongTextBlockStyle}" />
-
-                        <!-- Pause Remote Control Switch -->
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Pause Remote Control" FontWeight="SemiBold"
-                                    FontSize="13" />
-                                <TextBlock
-                                    x:Name="PauseSubtitleText"
-                                    Text="Temporarily block all remote input &amp; commands without disconnecting"
-                                    FontSize="12"
-                                    TextWrapping="Wrap"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                            <ToggleSwitch
-                                x:Name="PauseRemoteToggle"
-                                Grid.Column="1"
-                                MinWidth="0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                OnContent="Paused"
-                                OffContent="Active"
-                                Toggled="PauseRemoteToggle_Toggled" />
+                                Text="24h rotation"
+                                FontFamily="{StaticResource OriginMonoFontFamily}"
+                                FontSize="11"
+                                Foreground="{ThemeResource OriginTextMutedBrush}"
+                                VerticalAlignment="Center"/>
                         </Grid>
 
-                        <MenuFlyoutSeparator />
+                        <!-- Clean High-Contrast QR Stage -->
+                        <Border
+                            HorizontalAlignment="Center"
+                            Background="White"
+                            CornerRadius="{StaticResource OriginCardCornerRadius}"
+                            Padding="14"
+                            BorderBrush="{ThemeResource OriginBorderBrush}"
+                            BorderThickness="1">
+                            <Image
+                                x:Name="QrCodeImage"
+                                Width="196"
+                                Height="196"
+                                Stretch="Uniform"/>
+                        </Border>
 
-                        <!-- Privacy Mode Switch -->
-                        <Grid ColumnSpacing="16">
+                        <!-- Flat Pairing PIN Readout -->
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <TextBlock
+                                Text="Pairing PIN"
+                                FontFamily="{StaticResource OriginUiMediumFontFamily}"
+                                FontSize="11.5"
+                                Foreground="{ThemeResource OriginTextMutedBrush}"
+                                HorizontalAlignment="Center"/>
+                            <TextBlock
+                                x:Name="PinDisplayText"
+                                Text="----"
+                                FontFamily="{StaticResource OriginMonoFontFamily}"
+                                FontSize="32"
+                                FontWeight="Bold"
+                                CharacterSpacing="220"
+                                Foreground="{ThemeResource OriginTextPrimaryBrush}"
+                                HorizontalAlignment="Center"/>
+                        </StackPanel>
+
+                        <!-- Action Buttons -->
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Privacy Mode" FontWeight="SemiBold" FontSize="13" />
-                                <TextBlock
-                                    Text="Mask active window title &amp; media info sent to connected phones"
-                                    FontSize="12"
-                                    TextWrapping="Wrap"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                            <ToggleSwitch
-                                x:Name="PrivacyModeToggle"
-                                Grid.Column="1"
-                                MinWidth="0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                OnContent="On"
-                                OffContent="Off"
-                                Toggled="PrivacyModeToggle_Toggled" />
-                        </Grid>
 
-                        <MenuFlyoutSeparator />
-
-                        <!-- Server Endpoint Copy Row -->
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Server Endpoint (WSS / TLS 1.3)" FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock
-                                    x:Name="EndpointUrlText"
-                                    Text="wss://127.0.0.1:8080/ws"
-                                    FontFamily="Consolas"
-                                    FontSize="13"
-                                    TextTrimming="CharacterEllipsis"
-                                    IsTextSelectionEnabled="True" />
-                            </StackPanel>
                             <Button
-                                x:Name="CopyEndpointButton"
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Click="CopyEndpointButton_Click">
+                                x:Name="CopyPinButton"
+                                Grid.Column="0"
+                                Height="38"
+                                HorizontalAlignment="Stretch"
+                                CornerRadius="{StaticResource OriginControlCornerRadius}"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Click="CopyPinButton_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon x:Name="CopyEndpointIcon" Glyph="&#xE8C8;"
-                                        FontSize="13" />
-                                    <TextBlock x:Name="CopyEndpointLabel" Text="Copy" />
+                                    <FontIcon x:Name="CopyPinIcon"
+                                              Glyph="&#xE8C8;"
+                                              FontSize="13"/>
+                                    <TextBlock FontFamily="{StaticResource OriginUiSemiBoldFontFamily}"
+                                               x:Name="CopyPinLabel"
+                                               Text="Copy PIN"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="RegeneratePinButton"
+                                Grid.Column="1"
+                                Height="38"
+                                HorizontalAlignment="Stretch"
+                                CornerRadius="{StaticResource OriginControlCornerRadius}"
+                                Background="{ThemeResource OriginSurfaceElevatedBrush}"
+                                BorderBrush="{ThemeResource OriginBorderBrush}"
+                                Click="RegeneratePinButton_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE72C;"
+                                              FontSize="13"/>
+                                    <TextBlock FontFamily="{StaticResource OriginUiSemiBoldFontFamily}"
+                                               Text="New PIN"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
                         </Grid>
+
+                        <!-- Flat Hairline TLS Safety Code Footer -->
+                        <Border
+                            BorderBrush="{ThemeResource OriginBorderBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="0,12,0,0"
+                            ToolTipService.ToolTip="Đối chiếu mã này với điện thoại để xác minh kết nối TLS 1.3.">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Text="TLS Safety Code"
+                                    FontFamily="{StaticResource OriginUiFontFamily}"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource OriginTextMutedBrush}"
+                                    VerticalAlignment="Center"/>
+                                <TextBlock
+                                    x:Name="SasCodeText"
+                                    Grid.Column="1"
+                                    Text="--- - ---"
+                                    FontFamily="{StaticResource OriginMonoFontFamily}"
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource OriginTextPrimaryBrush}"
+                                    VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Border>
 
-                <!-- 3. RECENT REMOTE ACTIVITY CARD -->
-                <Border
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="20,14">
-                    <StackPanel Spacing="10">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
-                                VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xE81C;" FontSize="15"
-                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                <TextBlock Text="Recent Remote Activity"
-                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            </StackPanel>
-                            <TextBlock
-                                Grid.Column="1"
-                                Text="Last 8 commands"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                FontSize="11"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </Grid>
+                <!-- RIGHT STACK: TELEMETRY + HOST CONTROLS + RECENT ACTIVITY -->
+                <StackPanel Grid.Column="1" Spacing="16">
 
-                        <TextBlock
-                            x:Name="EmptyActivityText"
-                            Text="No remote commands yet. Pair your phone via QR code or PIN to start controlling this PC."
-                            FontSize="12"
-                            TextWrapping="Wrap"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Padding="0,8" />
+                    <!-- 1. SYSTEM TELEMETRY (Flat 3-Column Strip, Unified Accent Meter) -->
+                    <Border
+                        Background="{ThemeResource OriginSurfaceBrush}"
+                        BorderBrush="{ThemeResource OriginBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource OriginCardCornerRadius}"
+                        Padding="20,16">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Text="System Telemetry"
+                                    FontFamily="{StaticResource OriginUiBoldFontFamily}"
+                                    FontSize="14"
+                                    FontWeight="Bold"
+                                    Foreground="{ThemeResource OriginTextPrimaryBrush}"
+                                    VerticalAlignment="Center"/>
 
-                        <ItemsControl x:Name="ActivityList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Padding="0,5" ColumnSpacing="10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="58" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock
-                                            Grid.Column="0"
-                                            Text="{Binding TimeFormatted}"
-                                            FontFamily="Consolas"
-                                            FontSize="12"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            VerticalAlignment="Center" />
-                                        <Border
-                                            Grid.Column="1"
-                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                            CornerRadius="4"
-                                            Padding="6,2"
+                                <!-- Quiet Inline Active Window & Media Context -->
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            Spacing="10"
+                                            HorizontalAlignment="Right"
                                             VerticalAlignment="Center">
-                                            <TextBlock
-                                                Text="{Binding DeviceName}"
-                                                FontSize="11"
-                                                FontWeight="SemiBold"
-                                                MaxWidth="110"
-                                                TextTrimming="CharacterEllipsis" />
-                                        </Border>
+                                    <TextBlock FontFamily="{StaticResource OriginUiFontFamily}"
+                                               x:Name="TelemetryMediaBadge"
+                                               FontSize="11.5"
+                                               Foreground="{ThemeResource OriginTextMutedBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxWidth="150"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock
+                                        x:Name="ActiveWindowText"
+                                        Text="Desktop"
+                                        FontFamily="{StaticResource OriginMonoFontFamily}"
+                                        FontSize="11.5"
+                                        Foreground="{ThemeResource OriginTextSecondaryBrush}"
+                                        MaxWidth="160"
+                                        TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource OriginBorderBrush}"/>
+
+                            <!-- Flat 3-Column Stat Strip Separated by 1px Hairlines -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="1"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="1"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- CPU -->
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock
+                                        Text="CPU"
+                                        FontFamily="{StaticResource OriginUiMediumFontFamily}"
+                                        FontSize="11.5"
+                                        Foreground="{ThemeResource OriginTextMutedBrush}"/>
+                                    <TextBlock
+                                        x:Name="CpuValueText"
+                                        Text="0%"
+                                        FontFamily="{StaticResource OriginMonoFontFamily}"
+                                        FontWeight="Bold"
+                                        FontSize="22"
+                                        Foreground="{ThemeResource OriginTextPrimaryBrush}"/>
+                                    <ProgressBar
+                                        x:Name="CpuProgressBar"
+                                        Minimum="0"
+                                        Maximum="100"
+                                        Value="0"
+                                        Foreground="{ThemeResource OriginAccentBrush}"/>
+                                </StackPanel>
+
+                                <Border Grid.Column="1" Width="1" Background="{ThemeResource OriginBorderBrush}"/>
+
+                                <!-- Memory -->
+                                <StackPanel Grid.Column="2" Spacing="6">
+                                    <TextBlock
+                                        Text="Memory"
+                                        FontFamily="{StaticResource OriginUiMediumFontFamily}"
+                                        FontSize="11.5"
+                                        Foreground="{ThemeResource OriginTextMutedBrush}"/>
+                                    <TextBlock
+                                        x:Name="RamValueText"
+                                        Text="0%"
+                                        FontFamily="{StaticResource OriginMonoFontFamily}"
+                                        FontWeight="Bold"
+                                        FontSize="22"
+                                        Foreground="{ThemeResource OriginTextPrimaryBrush}"/>
+                                    <ProgressBar
+                                        x:Name="RamProgressBar"
+                                        Minimum="0"
+                                        Maximum="100"
+                                        Value="0"
+                                        Foreground="{ThemeResource OriginAccentBrush}"/>
+                                </StackPanel>
+
+                                <Border Grid.Column="3" Width="1" Background="{ThemeResource OriginBorderBrush}"/>
+
+                                <!-- Volume -->
+                                <StackPanel Grid.Column="4" Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <FontIcon x:Name="VolumeIcon"
+                                                  Glyph="&#xE767;"
+                                                  FontSize="11.5"
+                                                  Foreground="{ThemeResource OriginTextMutedBrush}"/>
                                         <TextBlock
-                                            Grid.Column="2"
-                                            Text="{Binding ActionSummary}"
-                                            FontSize="12"
-                                            TextTrimming="CharacterEllipsis"
-                                            VerticalAlignment="Center" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </Grid>
+                                            Text="Volume"
+                                            FontFamily="{StaticResource OriginUiMediumFontFamily}"
+                                            FontSize="11.5"
+                                            Foreground="{ThemeResource OriginTextMutedBrush}"/>
+                                    </StackPanel>
+                                    <TextBlock
+                                        x:Name="VolumeValueText"
+                                        Text="50%"
+                                        FontFamily="{StaticResource OriginMonoFontFamily}"
+                                        FontWeight="Bold"
+                                        FontSize="22"
+                                        Foreground="{ThemeResource OriginTextPrimaryBrush}"/>
+                                    <ProgressBar
+                                        x:Name="VolumeProgressBar"
+                                        Minimum="0"
+                                        Maximum="100"
+                                        Value="50"
+                                        Foreground="{ThemeResource OriginAccentBrush}"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 2. HOST CONTROLS -->
+                    <Border
+                        Background="{ThemeResource OriginSurfaceBrush}"
+                        BorderBrush="{ThemeResource OriginBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource OriginCardCornerRadius}"
+                        Padding="20,16">
+                        <StackPanel Spacing="12">
+                            <TextBlock
+                                Text="Host Controls"
+                                FontFamily="{StaticResource OriginUiBoldFontFamily}"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource OriginTextPrimaryBrush}"/>
+
+                            <!-- Pause Remote Control -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock FontFamily="{StaticResource OriginUiSemiBoldFontFamily}"
+                                               Text="Pause Remote Control"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"/>
+                                    <TextBlock FontFamily="{StaticResource OriginUiFontFamily}"
+                                               x:Name="PauseSubtitleText"
+                                               Text="Tạm chặn thao tác chuột, bàn phím và lệnh từ điện thoại mà không hủy ghép nối"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{ThemeResource OriginTextSecondaryBrush}"/>
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="PauseRemoteToggle"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent="Paused"
+                                    OffContent="Active"
+                                    Toggled="PauseRemoteToggle_Toggled"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource OriginBorderBrush}"/>
+
+                            <!-- Privacy Mode -->
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock FontFamily="{StaticResource OriginUiSemiBoldFontFamily}"
+                                               Text="Privacy Mode"
+                                               FontWeight="SemiBold"
+                                               FontSize="13"/>
+                                    <TextBlock FontFamily="{StaticResource OriginUiFontFamily}"
+                                               Text="Ẩn tiêu đề cửa sổ đang mở và thông tin bài nhạc gửi qua mạng LAN"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{ThemeResource OriginTextSecondaryBrush}"/>
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="PrivacyModeToggle"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    OnContent="On"
+                                    OffContent="Off"
+                                    Toggled="PrivacyModeToggle_Toggled"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 3. RECENT ACTIVITY (Flat Scannable Table, No Nested Boxes) -->
+                    <Border
+                        Background="{ThemeResource OriginSurfaceBrush}"
+                        BorderBrush="{ThemeResource OriginBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource OriginCardCornerRadius}"
+                        Padding="20,16">
+                        <StackPanel Spacing="10">
+                            <TextBlock
+                                Text="Recent Activity"
+                                FontFamily="{StaticResource OriginUiBoldFontFamily}"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource OriginTextPrimaryBrush}"/>
+
+                            <Border Height="1" Background="{ThemeResource OriginBorderBrush}"/>
+
+                            <TextBlock FontFamily="{StaticResource OriginUiFontFamily}"
+                                       x:Name="EmptyActivityText"
+                                       Text="Chưa có lệnh điều khiển nào. Quét mã QR hoặc nhập PIN trên điện thoại để bắt đầu."
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{ThemeResource OriginTextMutedBrush}"
+                                       Padding="0,4"/>
+
+                            <ItemsControl x:Name="ActivityList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Padding="0,6" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="64"/>
+                                                <ColumnDefinition Width="120"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock
+                                                Grid.Column="0"
+                                                Text="{Binding TimeFormatted}"
+                                                FontFamily="{StaticResource OriginMonoFontFamily}"
+                                                FontSize="11.5"
+                                                Foreground="{ThemeResource OriginTextMutedBrush}"
+                                                VerticalAlignment="Center"/>
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{Binding DeviceName}"
+                                                FontFamily="{StaticResource OriginUiSemiBoldFontFamily}"
+                                                FontSize="12"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource OriginTextSecondaryBrush}"
+                                                TextTrimming="CharacterEllipsis"
+                                                VerticalAlignment="Center"/>
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                Text="{Binding ActionSummary}"
+                                                FontFamily="{StaticResource OriginUiFontFamily}"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource OriginTextPrimaryBrush}"
+                                                TextTrimming="CharacterEllipsis"
+                                                VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
     </ScrollViewer>
 </Page>

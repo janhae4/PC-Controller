@@ -60,8 +60,6 @@ public sealed partial class OverviewPage : Page
 
         PinDisplayText.Text = snap.Pin;
         SasCodeText.Text = snap.SasCode;
-        SasEmojisText.Text = snap.SasEmojis;
-        EndpointUrlText.Text = snap.EndpointUrl;
 
         SyncSettingsToToggles(snap.Settings);
         UpdatePinCountdown();
@@ -129,8 +127,8 @@ public sealed partial class OverviewPage : Page
             PauseRemoteToggle.IsOn = settings.RemoteControlPaused;
             PrivacyModeToggle.IsOn = settings.PrivacyMode;
             PauseSubtitleText.Text = settings.RemoteControlPaused
-                ? "Remote input is PAUSED — phones cannot send commands"
-                : "Temporarily block all remote input & commands without disconnecting";
+                ? "Đã tạm dừng — điện thoại không thể gửi thao tác điều khiển"
+                : "Tạm chặn thao tác chuột, bàn phím và lệnh từ điện thoại mà không hủy ghép nối";
         }
         finally
         {
@@ -220,16 +218,6 @@ public sealed partial class OverviewPage : Page
     private void RegeneratePinButton_Click(object sender, RoutedEventArgs e)
     {
         _ = App.Ipc.RegeneratePinAsync();
-    }
-
-    private async void CopyEndpointButton_Click(object sender, RoutedEventArgs e)
-    {
-        CopyToClipboard(App.Ipc.CurrentSnapshot.EndpointUrl);
-        CopyEndpointLabel.Text = "Copied";
-        CopyEndpointIcon.Glyph = "\uE73E";
-        await Task.Delay(1500);
-        CopyEndpointLabel.Text = "Copy";
-        CopyEndpointIcon.Glyph = "\uE8C8";
     }
 
     private void PauseRemoteToggle_Toggled(object sender, RoutedEventArgs e)

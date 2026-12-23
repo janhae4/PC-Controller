@@ -29,8 +29,13 @@ dotnet publish (Join-Path $RootDir "PCController.csproj") `
     -o $PublishDir
 if ($LASTEXITCODE -ne 0) { throw "Failed to publish PCController" }
 
-# Remove any stale dev artifacts if present
+# Remove dev/debug artifacts and unused WinAppSDK MUI locale folders (keep en-us, vi-VN)
 Get-ChildItem -Path $PublishDir -Filter "*.pdb" -ErrorAction SilentlyContinue | Remove-Item -Force
+Remove-Item (Join-Path $PublishDir "createdump.exe") -Force -ErrorAction SilentlyContinue
+$KeepLocales = @("en-us", "vi-VN")
+Get-ChildItem -Path $PublishDir -Directory | Where-Object {
+    ($KeepLocales -notcontains $_.Name) -and (Test-Path (Join-Path $_.FullName "*.mui"))
+} | Remove-Item -Recurse -Force
 
 Write-Host "==> Running production self-test on PCController.Agent.exe..." -ForegroundColor Cyan
 & (Join-Path $PublishDir "PCController.Agent.exe") --self-test

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -37,16 +38,19 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
 
-        // Enable authentic Windows 11 Mica backdrop
-        SystemBackdrop = new MicaBackdrop();
-
-        // Extend content into custom Fluent titlebar
+        // Enable Windows 11 Mica Alt backdrop underneath translucent Studio Deck layers
+        try
+        {
+            SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
+        }
+        catch { }
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
         _hwnd = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
+        _appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
 
         ConfigureWindowIcon();
         ConfigureWindowSizing();
@@ -70,8 +74,7 @@ public sealed partial class MainWindow : Window
         UpdateStatusBar();
 
         // Navigate to Overview page by default
-        NavView.SelectedItem = NavView.MenuItems[0];
-        ContentFrame.Navigate(typeof(OverviewPage), null, new SuppressNavigationTransitionInfo());
+        NavigateToPage("overview", suppressTransition: true);
 
         // If the Agent launched the UI specifically to approve a pending pairing request, show it now
         if (snap.PendingPairingRequest != null)
@@ -101,16 +104,16 @@ public sealed partial class MainWindow : Window
 
     private void ConfigureWindowSizing()
     {
-        // Default 920x660, minimum 720x520
-        _appWindow.Resize(new SizeInt32(920, 660));
+        // Default 1060x710 for persistent Origin Atomic sidebar + 2-column Bento layout
+        _appWindow.Resize(new SizeInt32(1060, 710));
         _appWindow.Changed += (_, args) =>
         {
             if (args.DidSizeChange)
             {
                 var size = _appWindow.Size;
-                if (size.Width < 720 || size.Height < 520)
+                if (size.Width < 860 || size.Height < 560)
                 {
-                    _appWindow.Resize(new SizeInt32(Math.Max(720, size.Width), Math.Max(520, size.Height)));
+                    _appWindow.Resize(new SizeInt32(Math.Max(860, size.Width), Math.Max(560, size.Height)));
                 }
             }
         };
@@ -120,8 +123,8 @@ public sealed partial class MainWindow : Window
         if (displayArea != null)
         {
             var workArea = displayArea.WorkArea;
-            int x = workArea.X + Math.Max(0, (workArea.Width - 920) / 2);
-            int y = workArea.Y + Math.Max(0, (workArea.Height - 660) / 2);
+            int x = workArea.X + Math.Max(0, (workArea.Width - 1060) / 2);
+            int y = workArea.Y + Math.Max(0, (workArea.Height - 710) / 2);
             _appWindow.Move(new PointInt32(x, y));
         }
     }
@@ -176,23 +179,73 @@ public sealed partial class MainWindow : Window
         App.Ipc.AgentShuttingDown -= OnAgentShuttingDown;
     }
 
-    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.SelectedItem is NavigationViewItem { Tag: string tag })
-        {
-            Type? pageType = tag switch
-            {
-                "overview" => typeof(OverviewPage),
-                "devices" => typeof(DevicesPage),
-                "settings" => typeof(SettingsPage),
-                _ => null
-            };
+    private string _activePageTag = "overview";
 
-            if (pageType != null && ContentFrame.CurrentSourcePageType != pageType)
-            {
-                ContentFrame.Navigate(pageType, null, new EntranceNavigationTransitionInfo());
-            }
+    private void NavOverviewButton_Click(object sender, RoutedEventArgs e) => NavigateToPage("overview");
+    private void NavDevicesButton_Click(object sender, RoutedEventArgs e) => NavigateToPage("devices");
+    private void NavSettingsButton_Click(object sender, RoutedEventArgs e) => NavigateToPage("settings");
+
+    private void NavigateToPage(string tag, bool suppressTransition = false)
+    {
+        _activePageTag = tag;
+        UpdateSidebarSelection();
+
+        Type? pageType = tag switch
+        {
+            "overview" => typeof(OverviewPage),
+            "devices" => typeof(DevicesPage),
+            "settings" => typeof(SettingsPage),
+            _ => null
+        };
+
+        if (pageType != null && ContentFrame.CurrentSourcePageType != pageType)
+        {
+            NavigationTransitionInfo transition = suppressTransition
+                ? new SuppressNavigationTransitionInfo()
+                : new EntranceNavigationTransitionInfo();
+            ContentFrame.Navigate(pageType, null, transition);
         }
+    }
+
+    private void UpdateSidebarSelection()
+    {
+        if (NavOverviewButton == null || NavDevicesButton == null || NavSettingsButton == null)
+        {
+            return;
+        }
+
+        bool isDark = RootGrid.RequestedTheme == ElementTheme.Dark ||
+                      (RootGrid.RequestedTheme == ElementTheme.Default && RootGrid.ActualTheme == ElementTheme.Dark);
+
+        // Studio Deck: clean neutral surface key with crisp hairline + Studio Ember icon
+        var activeBg = new SolidColorBrush(isDark
+            ? Color.FromArgb(255, 0x21, 0x25, 0x2D)
+            : Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
+        var activeBorder = new SolidColorBrush(isDark
+            ? Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)
+            : Color.FromArgb(0x18, 0x0F, 0x17, 0x2A));
+        var accentBrush = new SolidColorBrush(isDark
+            ? Color.FromArgb(255, 0xFF, 0x64, 0x38)
+            : Color.FromArgb(255, 0xD9, 0x46, 0x1A));
+        var primaryBrush = new SolidColorBrush(isDark
+            ? Color.FromArgb(255, 0xF3, 0xF4, 0xF6)
+            : Color.FromArgb(255, 0x11, 0x18, 0x27));
+        var secondaryBrush = new SolidColorBrush(isDark
+            ? Color.FromArgb(255, 0x9C, 0xA3, 0xAF)
+            : Color.FromArgb(255, 0x4B, 0x55, 0x63));
+        var transparent = new SolidColorBrush(Colors.Transparent);
+
+        void ApplyNavStyle(Button btn, FontIcon icon, TextBlock label, bool active)
+        {
+            btn.Background = active ? activeBg : transparent;
+            btn.BorderBrush = active ? activeBorder : transparent;
+            icon.Foreground = active ? accentBrush : secondaryBrush;
+            label.Foreground = active ? primaryBrush : secondaryBrush;
+        }
+
+        ApplyNavStyle(NavOverviewButton, NavOverviewIcon, NavOverviewText, _activePageTag == "overview");
+        ApplyNavStyle(NavDevicesButton, NavDevicesIcon, NavDevicesText, _activePageTag == "devices");
+        ApplyNavStyle(NavSettingsButton, NavSettingsIcon, NavSettingsText, _activePageTag == "settings");
     }
 
     private void OnSnapshotUpdated(AgentStateSnapshot snapshot)
@@ -265,20 +318,42 @@ public sealed partial class MainWindow : Window
 
         RootGrid.RequestedTheme = requested;
 
-        // Sync titlebar caption buttons for light/dark readability
+        // Sync titlebar caption buttons & toggle glyph for light/dark readability
+        bool isDark = requested == ElementTheme.Dark ||
+                      (requested == ElementTheme.Default && RootGrid.ActualTheme == ElementTheme.Dark);
+
+        if (ThemeToggleIcon != null)
+        {
+            // Sun icon when Dark (click for Light), Moon icon when Light (click for Dark)
+            ThemeToggleIcon.Glyph = isDark ? "\uE706" : "\uE708";
+        }
+        UpdateSidebarSelection();
+
         if (AppWindowTitleBar.IsCustomizationSupported())
         {
             var titleBar = _appWindow.TitleBar;
             titleBar.ButtonBackgroundColor = Colors.Transparent;
             titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
-            bool isDark = requested == ElementTheme.Dark ||
-                          (requested == ElementTheme.Default && RootGrid.ActualTheme == ElementTheme.Dark);
             titleBar.ButtonForegroundColor = isDark ? Colors.White : Colors.Black;
             titleBar.ButtonInactiveForegroundColor = isDark
                 ? Color.FromArgb(255, 160, 160, 160)
                 : Color.FromArgb(255, 110, 110, 110);
         }
+    }
+
+    private async void ThemeToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool currentlyDark = RootGrid.RequestedTheme == ElementTheme.Dark ||
+                             (RootGrid.RequestedTheme == ElementTheme.Default && RootGrid.ActualTheme == ElementTheme.Dark);
+        string nextTheme = currentlyDark ? "Light" : "Dark";
+        ApplyTheme(nextTheme);
+
+        try
+        {
+            await App.Ipc.UpdateSettingsAsync(s => s.AppTheme = nextTheme);
+        }
+        catch { }
     }
 
     private void UpdateStatusBar()
@@ -287,31 +362,40 @@ public sealed partial class MainWindow : Window
         int connected = snap.ConnectedCount;
         bool paused = snap.Settings.RemoteControlPaused;
 
-        StatusEndpointText.Text = $"wss://{snap.LocalIp}:{snap.WsPort}";
+        DaemonIpText.Text = snap.LocalIp;
+        DaemonPortText.Text = $":{snap.WsPort}";
 
         if (!App.Ipc.IsConnected)
         {
-            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 156, 163, 175)); // Neutral gray
+            var offlineBrush = new SolidColorBrush(Color.FromArgb(255, 0x6E, 0x76, 0x84));
+            StatusDot.Fill = offlineBrush;
+            DaemonLedDot.Fill = offlineBrush;
             StatusClientsText.Text = "Agent offline";
         }
         else if (paused)
         {
-            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 245, 158, 11)); // Amber
+            var pausedBrush = new SolidColorBrush(Color.FromArgb(255, 0xF5, 0x9E, 0x0B));
+            StatusDot.Fill = pausedBrush;
+            DaemonLedDot.Fill = pausedBrush;
             StatusClientsText.Text = $"Paused ({connected})";
         }
         else if (connected > 0)
         {
-            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 16, 185, 129)); // Emerald green
+            var onlineBrush = new SolidColorBrush(Color.FromArgb(255, 0x34, 0xD3, 0x99));
+            StatusDot.Fill = onlineBrush;
+            DaemonLedDot.Fill = onlineBrush;
             StatusClientsText.Text = connected == 1 ? "1 connected" : $"{connected} connected";
         }
         else
         {
-            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(255, 59, 130, 246)); // Fluent blue ready
+            var readyBrush = new SolidColorBrush(Color.FromArgb(255, 0x34, 0xD3, 0x99));
+            StatusDot.Fill = readyBrush;
+            DaemonLedDot.Fill = readyBrush;
             StatusClientsText.Text = "Ready";
         }
 
-        DevicesInfoBadge.Value = connected;
-        DevicesInfoBadge.Visibility = connected > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DevicesCountText.Text = connected.ToString();
+        DevicesCountPill.Visibility = connected > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task HandlePairingRequestAsync(PairingApprovalRequest req)
@@ -393,7 +477,7 @@ public sealed partial class MainWindow : Window
             infoStack.Children.Add(new MenuFlyoutSeparator());
             infoStack.Children.Add(new TextBlock
             {
-                Text = $"TLS Safety Code:  {snap.SasCode}   {snap.SasEmojis}",
+                Text = $"TLS Safety Code:  {snap.SasCode}",
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 13,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold

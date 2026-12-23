@@ -9,6 +9,162 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Studio Deck (Machined Graphite / Alabaster + Studio Ember, Mica Alt) Semantic Color & Brush Dictionaries -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <Color x:Key="OriginCanvasColor">#EA111316</Color>
+                    <Color x:Key="OriginCanvasChromeColor">#B314161A</Color>
+                    <Color x:Key="OriginSurfaceColor">#F7181B20</Color>
+                    <Color x:Key="OriginSurfaceRecessedColor">#FF13151A</Color>
+                    <Color x:Key="OriginSurfaceElevatedColor">#FF21252D</Color>
+                    <Color x:Key="OriginSurfaceHoverColor">#FF282D37</Color>
+                    <Color x:Key="OriginBorderColor">#14FFFFFF</Color>
+                    <Color x:Key="OriginBorderStrongColor">#24FFFFFF</Color>
+
+                    <Color x:Key="OriginTextPrimaryColor">#FFF3F4F6</Color>
+                    <Color x:Key="OriginTextSecondaryColor">#FF9CA3AF</Color>
+                    <Color x:Key="OriginTextMutedColor">#FF6E7684</Color>
+
+                    <Color x:Key="OriginAccentColor">#FFFF6438</Color>
+                    <Color x:Key="OriginAccentHoverColor">#FFFF7A52</Color>
+                    <Color x:Key="OriginOnAccentColor">#FFFFFFFF</Color>
+                    <Color x:Key="OriginAccentSoftColor">#1FFF6438</Color>
+                    <Color x:Key="OriginAccentBorderColor">#3DFF6438</Color>
+
+                    <Color x:Key="OriginSuccessColor">#FF34D399</Color>
+                    <Color x:Key="OriginSuccessSoftColor">#1A34D399</Color>
+                    <Color x:Key="OriginSuccessBorderColor">#3334D399</Color>
+                    <Color x:Key="OriginWarningColor">#FFF59E0B</Color>
+                    <Color x:Key="OriginWarningSoftColor">#1AF59E0B</Color>
+                    <Color x:Key="OriginDangerColor">#FFF87171</Color>
+                    <Color x:Key="OriginDangerSolidColor">#FFDC2626</Color>
+                    <Color x:Key="OriginDangerSoftColor">#1AF87171</Color>
+                    <Color x:Key="OriginDangerBorderColor">#36F87171</Color>
+
+                    <SolidColorBrush x:Key="OriginCanvasBrush" Color="#EA111316" />
+                    <SolidColorBrush x:Key="OriginCanvasChromeBrush" Color="#B314161A" />
+                    <SolidColorBrush x:Key="OriginSurfaceBrush" Color="#F7181B20" />
+                    <SolidColorBrush x:Key="OriginSurfaceRecessedBrush" Color="#FF13151A" />
+                    <SolidColorBrush x:Key="OriginSurfaceElevatedBrush" Color="#FF21252D" />
+                    <SolidColorBrush x:Key="OriginSurfaceHoverBrush" Color="#FF282D37" />
+                    <SolidColorBrush x:Key="OriginBorderBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="OriginBorderStrongBrush" Color="#24FFFFFF" />
+
+                    <SolidColorBrush x:Key="OriginTextPrimaryBrush" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="OriginTextSecondaryBrush" Color="#FF9CA3AF" />
+                    <SolidColorBrush x:Key="OriginTextMutedBrush" Color="#FF6E7684" />
+
+                    <SolidColorBrush x:Key="OriginAccentBrush" Color="#FFFF6438" />
+                    <SolidColorBrush x:Key="OriginAccentHoverBrush" Color="#FFFF7A52" />
+                    <SolidColorBrush x:Key="OriginOnAccentBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="OriginAccentSoftBrush" Color="#1FFF6438" />
+                    <SolidColorBrush x:Key="OriginAccentBorderBrush" Color="#3DFF6438" />
+
+                    <SolidColorBrush x:Key="OriginSuccessBrush" Color="#FF34D399" />
+                    <SolidColorBrush x:Key="OriginSuccessSoftBrush" Color="#1A34D399" />
+                    <SolidColorBrush x:Key="OriginSuccessBorderBrush" Color="#3334D399" />
+                    <SolidColorBrush x:Key="OriginWarningBrush" Color="#FFF59E0B" />
+                    <SolidColorBrush x:Key="OriginWarningSoftBrush" Color="#1AF59E0B" />
+                    <SolidColorBrush x:Key="OriginDangerBrush" Color="#FFF87171" />
+                    <SolidColorBrush x:Key="OriginDangerSolidBrush" Color="#FFDC2626" />
+                    <SolidColorBrush x:Key="OriginDangerSoftBrush" Color="#1AF87171" />
+                    <SolidColorBrush x:Key="OriginDangerBorderBrush" Color="#36F87171" />
+
+                    <!-- WinUI 3 Control Brush Alignment (Studio Ember primary + crisp white text) -->
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FFE54D1F" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FFF0592B" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FFC94017" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#E6FFFFFF" />
+                    <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#F7181B20" />
+                    <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#14FFFFFF" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Light">
+                    <Color x:Key="OriginCanvasColor">#F0F4F5F7</Color>
+                    <Color x:Key="OriginCanvasChromeColor">#C4ECEEF2</Color>
+                    <Color x:Key="OriginSurfaceColor">#FFFFFFFF</Color>
+                    <Color x:Key="OriginSurfaceRecessedColor">#FFF3F4F6</Color>
+                    <Color x:Key="OriginSurfaceElevatedColor">#FFFFFFFF</Color>
+                    <Color x:Key="OriginSurfaceHoverColor">#FFF8F9FB</Color>
+                    <Color x:Key="OriginBorderColor">#140F172A</Color>
+                    <Color x:Key="OriginBorderStrongColor">#240F172A</Color>
+
+                    <Color x:Key="OriginTextPrimaryColor">#FF111827</Color>
+                    <Color x:Key="OriginTextSecondaryColor">#FF4B5563</Color>
+                    <Color x:Key="OriginTextMutedColor">#FF6B7280</Color>
+
+                    <Color x:Key="OriginAccentColor">#FFD9461A</Color>
+                    <Color x:Key="OriginAccentHoverColor">#FFC23B13</Color>
+                    <Color x:Key="OriginOnAccentColor">#FFFFFFFF</Color>
+                    <Color x:Key="OriginAccentSoftColor">#14D9461A</Color>
+                    <Color x:Key="OriginAccentBorderColor">#33D9461A</Color>
+
+                    <Color x:Key="OriginSuccessColor">#FF059669</Color>
+                    <Color x:Key="OriginSuccessSoftColor">#14059669</Color>
+                    <Color x:Key="OriginSuccessBorderColor">#33059669</Color>
+                    <Color x:Key="OriginWarningColor">#FFD97706</Color>
+                    <Color x:Key="OriginWarningSoftColor">#14D97706</Color>
+                    <Color x:Key="OriginDangerColor">#FFDC2626</Color>
+                    <Color x:Key="OriginDangerSolidColor">#FFDC2626</Color>
+                    <Color x:Key="OriginDangerSoftColor">#14DC2626</Color>
+                    <Color x:Key="OriginDangerBorderColor">#30DC2626</Color>
+
+                    <SolidColorBrush x:Key="OriginCanvasBrush" Color="#F0F4F5F7" />
+                    <SolidColorBrush x:Key="OriginCanvasChromeBrush" Color="#C4ECEEF2" />
+                    <SolidColorBrush x:Key="OriginSurfaceBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="OriginSurfaceRecessedBrush" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="OriginSurfaceElevatedBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="OriginSurfaceHoverBrush" Color="#FFF8F9FB" />
+                    <SolidColorBrush x:Key="OriginBorderBrush" Color="#140F172A" />
+                    <SolidColorBrush x:Key="OriginBorderStrongBrush" Color="#240F172A" />
+
+                    <SolidColorBrush x:Key="OriginTextPrimaryBrush" Color="#FF111827" />
+                    <SolidColorBrush x:Key="OriginTextSecondaryBrush" Color="#FF4B5563" />
+                    <SolidColorBrush x:Key="OriginTextMutedBrush" Color="#FF6B7280" />
+
+                    <SolidColorBrush x:Key="OriginAccentBrush" Color="#FFD9461A" />
+                    <SolidColorBrush x:Key="OriginAccentHoverBrush" Color="#FFC23B13" />
+                    <SolidColorBrush x:Key="OriginOnAccentBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="OriginAccentSoftBrush" Color="#14D9461A" />
+                    <SolidColorBrush x:Key="OriginAccentBorderBrush" Color="#33D9461A" />
+
+                    <SolidColorBrush x:Key="OriginSuccessBrush" Color="#FF059669" />
+                    <SolidColorBrush x:Key="OriginSuccessSoftBrush" Color="#14059669" />
+                    <SolidColorBrush x:Key="OriginSuccessBorderBrush" Color="#33059669" />
+                    <SolidColorBrush x:Key="OriginWarningBrush" Color="#FFD97706" />
+                    <SolidColorBrush x:Key="OriginWarningSoftBrush" Color="#14D97706" />
+                    <SolidColorBrush x:Key="OriginDangerBrush" Color="#FFDC2626" />
+                    <SolidColorBrush x:Key="OriginDangerSolidBrush" Color="#FFDC2626" />
+                    <SolidColorBrush x:Key="OriginDangerSoftBrush" Color="#14DC2626" />
+                    <SolidColorBrush x:Key="OriginDangerBorderBrush" Color="#30DC2626" />
+
+                    <!-- WinUI 3 Control Brush Alignment -->
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FFE04819" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FFEB5425" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FFC63D12" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#E6FFFFFF" />
+                    <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#140F172A" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Studio Deck Shared Geometry & Typography Tokens -->
+            <CornerRadius x:Key="OriginFrameCornerRadius">12</CornerRadius>
+            <CornerRadius x:Key="OriginCardCornerRadius">10</CornerRadius>
+            <CornerRadius x:Key="OriginControlCornerRadius">8</CornerRadius>
+            <CornerRadius x:Key="OriginBadgeCornerRadius">6</CornerRadius>
+            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+
+            <FontFamily x:Key="OriginUiFontFamily">ms-appx:///Assets/Fonts/BeVietnamPro-Regular.ttf#Be Vietnam Pro</FontFamily>
+            <FontFamily x:Key="OriginUiMediumFontFamily">ms-appx:///Assets/Fonts/BeVietnamPro-Medium.ttf#Be Vietnam Pro</FontFamily>
+            <FontFamily x:Key="OriginUiSemiBoldFontFamily">ms-appx:///Assets/Fonts/BeVietnamPro-SemiBold.ttf#Be Vietnam Pro</FontFamily>
+            <FontFamily x:Key="OriginUiBoldFontFamily">ms-appx:///Assets/Fonts/BeVietnamPro-Bold.ttf#Be Vietnam Pro</FontFamily>
+            <FontFamily x:Key="OriginDisplayFontFamily">ms-appx:///Assets/Fonts/Barlow-Bold.ttf#Barlow</FontFamily>
+            <FontFamily x:Key="OriginMonoFontFamily">ms-appx:///Assets/Fonts/FiraCode.ttf#Fira Code</FontFamily>
+
             <!-- Windows 11 Settings-style ToggleSwitch: On/Off label on the left, switch pill aligned flush-right -->
             <Style x:Key="LeftLabelToggleSwitchStyle" TargetType="ToggleSwitch">
                 <Setter Property="Foreground" Value="{ThemeResource ToggleSwitchContentForeground}" />
