@@ -331,6 +331,14 @@ public sealed class HostServerService : IAsyncDisposable
                     return;
                 }
 
+                // Authenticated Native Home Widget POST Endpoint
+                if (method.Equals("POST", StringComparison.OrdinalIgnoreCase) &&
+                    path.Equals("/api/v1/widget/action", StringComparison.OrdinalIgnoreCase))
+                {
+                    await HandleWidgetActionHttpAsync(sslStream, headers, ct);
+                    return;
+                }
+
                 // HTTP GET Endpoints
                 if (!method.Equals("GET", StringComparison.OrdinalIgnoreCase))
                 {
@@ -386,6 +394,148 @@ public sealed class HostServerService : IAsyncDisposable
             {
                 // Client disconnected, TLS handshake failed, or malformed traffic
             }
+        }
+    }
+
+    private async Task HandleWidgetActionHttpAsync(Stream stream, Dictionary<string, string> headers, CancellationToken ct)
+    {
+        // 1. Authenticate using the same DPAPI paired device token as WebSocket
+        string? token = null;
+        if (headers.TryGetValue("Authorization", out var authHeader) &&
+            authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            token = authHeader[7..].Trim();
+        }
+        else if (headers.TryGetValue("X-Auth-Token", out var xToken))
+        {
+            token = xToken.Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(token) || !_session.ValidateToken(token))
+        {
+            await WriteHttpJsonAsync(stream, 401, "Unauthorized", new { error = "Invalid or missing session token." }, ct);
+            return;
+        }
+
+        // 2. Read bounded JSON request body (max 4 KB)
+        int contentLength = 0;
+        if (headers.TryGetValue("Content-Length", out var clStr))
+        {
+            int.TryParse(clStr, out contentLength);
+        }
+        if (contentLength < 0 || contentLength > 4096)
+        {
+            await WriteHttpJsonAsync(stream, 413, "Payload Too Large", new { error = "Request body too large." }, ct);
+            return;
+        }
+
+        string bodyText = "{}";
+        if (contentLength > 0)
+        {
+            var bodyBuf = new byte[contentLength];
+            int read = 0;
+            while (read < contentLength)
+            {
+                int n = await stream.ReadAsync(bodyBuf.AsMemory(read, contentLength - read), ct);
+                if (n == 0) break;
+                read += n;
+            }
+            bodyText = Encoding.UTF8.GetString(bodyBuf, 0, read);
+        }
+
+        JsonElement payload;
+        try
+        {
+            using var doc = JsonDocument.Parse(bodyText);
+            payload = doc.RootElement.Clone();
+        }
+        catch
+        {
+            await WriteHttpJsonAsync(stream, 400, "Bad Request", new { error = "Invalid JSON payload." }, ct);
+            return;
+        }
+
+        string action = (GetString(payload, "action") ?? "status").Trim().ToLowerInvariant();
+        string deviceName = _session.GetPairedDeviceByToken(token)?.DeviceName ?? "Widget";
+
+        if (action != "status" && _settings.Current.RemoteControlPaused)
+        {
+            await WriteHttpJsonAsync(stream, 423, "Locked", new { error = "Remote control is paused on PC." }, ct);
+            return;
+        }
+
+        _session.UpdateHeartbeat();
+        bool triggerSleep = false;
+
+        switch (action)
+        {
+            case "status":
+                break;
+            case "lock":
+                _driver.LockWorkStationNative();
+                LogActivity(deviceName, "Widget: Locked Workstation", "System");
+                break;
+            case "sleep":
+                LogActivity(deviceName, "Widget: Put PC to Sleep", "System");
+                triggerSleep = true;
+                break;
+            case "shutdown":
+                _driver.Shutdown(0, force: false);
+                LogActivity(deviceName, "Widget: Initiated Shutdown", "System");
+                break;
+            case "mute":
+                _driver.ToggleMute();
+                LogActivity(deviceName, "Widget: Toggled Mute", "Audio");
+                break;
+            case "set_volume":
+                int lvl = Math.Clamp(GetInt(payload, "level", 50), 0, 100);
+                _driver.SetVolume(lvl);
+                LogActivity(deviceName, $"Widget: Volume → {lvl}%", "Audio");
+                break;
+            case "media_play_pause":
+            case "media":
+                _driver.MediaPlayPause();
+                LogActivity(deviceName, "Widget: Media Play / Pause", "Media");
+                break;
+            case "media_next":
+                _driver.MediaNext();
+                LogActivity(deviceName, "Widget: Next Track", "Media");
+                break;
+            case "media_prev":
+                _driver.MediaPrev();
+                LogActivity(deviceName, "Widget: Previous Track", "Media");
+                break;
+            case "schedule_power":
+                var mode = GetString(payload, "mode") ?? "sleep";
+                int dur = Math.Clamp(GetInt(payload, "duration_seconds", 1800), 60, 86400);
+                _scheduler.SchedulePower(mode, dur);
+                LogActivity(deviceName, $"Widget: Timer {mode} ({dur / 60}m)", "System");
+                break;
+            case "cancel_power":
+                _scheduler.CancelScheduledPower();
+                LogActivity(deviceName, "Widget: Cancelled Timer", "System");
+                break;
+            default:
+                await WriteHttpJsonAsync(stream, 400, "Bad Request", new { error = $"Unsupported widget action: {action}" }, ct);
+                return;
+        }
+
+        var stats = CollectSystemStats(applyPrivacyMask: true);
+        await WriteHttpJsonAsync(stream, 200, "OK", new
+        {
+            success = true,
+            host_name = stats.HostName,
+            volume = stats.Volume,
+            is_muted = stats.IsMuted,
+            media = stats.MediaInfo,
+            scheduled_power = stats.ScheduledPower,
+            timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+        }, ct);
+
+        _ = BroadcastTelemetryTickAsync();
+        if (triggerSleep)
+        {
+            _ = Task.Run(async () => { await Task.Delay(220); _driver.Sleep(); });
         }
     }
 
@@ -653,6 +803,10 @@ public sealed class HostServerService : IAsyncDisposable
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
+                    if (string.Equals(client.Ip, _session.ArmedClientIp, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _session.ResetArmed();
+                    }
                     try
                     {
                         if (ws.State == WebSocketState.CloseReceived)
@@ -929,6 +1083,7 @@ public sealed class HostServerService : IAsyncDisposable
                     success = true,
                     token = res.Token,
                     mac = _mdns.GetLocalMac(),
+                    host_name = Environment.MachineName,
                     expires_in = 2592000,
                     message = "Pairing approved and successful"
                 });
@@ -950,7 +1105,13 @@ public sealed class HostServerService : IAsyncDisposable
                     client.Token = token;
                     _session.UpdateHeartbeat();
 
-                    await SendAckAsync(client, env, new { success = true, message = "Authenticated" });
+                    await SendAckAsync(client, env, new
+                    {
+                        success = true,
+                        host_name = Environment.MachineName,
+                        mac = _mdns.GetLocalMac(),
+                        message = "Authenticated"
+                    });
                     LogActivity(client.ClientName, "Authenticated (Token)", "Auth");
                     ClientsChanged?.Invoke();
                     await SendInitialTelemetryAsync(client);
@@ -1121,6 +1282,31 @@ public sealed class HostServerService : IAsyncDisposable
                 await SendAckAsync(client, env, new { success = true });
                 break;
 
+            case Actions.MediaSeekTo:
+            {
+                double pos = GetDouble(env.Payload, "position", 0);
+                bool seekOk = await _driver.MediaSeekToPositionAsync(pos);
+                LogActivity(client.ClientName, $"Seek to {TimeSpan.FromSeconds(Math.Max(0, pos)):mm\\:ss}", "Media");
+                await SendAckAsync(client, env, new { success = seekOk, position = pos });
+                break;
+            }
+
+            case Actions.MediaRepeat:
+            {
+                string mode = await _driver.MediaCycleRepeatAsync();
+                LogActivity(client.ClientName, $"Repeat: {mode}", "Media");
+                await SendAckAsync(client, env, new { success = true, repeat_mode = mode });
+                break;
+            }
+
+            case Actions.MediaShuffle:
+            {
+                bool shuf = await _driver.MediaToggleShuffleAsync();
+                LogActivity(client.ClientName, shuf ? "Shuffle On" : "Shuffle Off", "Media");
+                await SendAckAsync(client, env, new { success = true, is_shuffle = shuf });
+                break;
+            }
+
             case Actions.GetScreenPreview:
                 var preview = _driver.CaptureScreenPreview();
                 await SendAckAsync(client, env, new
@@ -1144,8 +1330,8 @@ public sealed class HostServerService : IAsyncDisposable
             case Actions.ArmAutoLock:
                 bool enabled = GetBool(env.Payload, "enabled", true);
                 int timeout = GetInt(env.Payload, "timeout_sec", 10);
-                _session.SetArmed(enabled, timeout);
-                LogActivity(client.ClientName, enabled ? $"Armed Auto-Lock ({timeout}s)" : "Disarmed Auto-Lock", "Session");
+                _session.SetArmed(enabled, timeout, client.Ip);
+                LogActivity(client.ClientName, enabled ? $"Armed Auto-Sleep ({timeout}s)" : "Disarmed Auto-Sleep", "Session");
                 await SendAckAsync(client, env, new { armed = enabled, timeout_sec = timeout });
                 break;
 
@@ -1251,6 +1437,47 @@ public sealed class HostServerService : IAsyncDisposable
                 await SendAckAsync(client, env, new { text = clip });
                 break;
 
+            case Actions.SetClipboardImage:
+                var b64Img = GetString(env.Payload, "image_base64") ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(b64Img))
+                {
+                    await SendErrorAsync(client, env, "ERR_BAD_REQUEST", "Missing image_base64 payload.");
+                    break;
+                }
+                try
+                {
+                    var imgBytes = Convert.FromBase64String(b64Img);
+                    var saved = _driver.SetClipboardImage(imgBytes);
+                    if (saved == null)
+                    {
+                        await SendErrorAsync(client, env, "ERR_INTERNAL", "Failed to decode or copy image to PC clipboard.");
+                        break;
+                    }
+                    LogActivity(client.ClientName, $"Received Image ({imgBytes.Length / 1024} KB) → Clipboard", "Clipboard");
+                    await SendAckAsync(client, env, new { success = true, path = saved });
+                }
+                catch
+                {
+                    await SendErrorAsync(client, env, "ERR_BAD_REQUEST", "Invalid base64 image data.");
+                }
+                break;
+
+            case Actions.GetScreenshot:
+                var shot = _driver.CaptureFullScreenshot();
+                if (string.IsNullOrEmpty(shot.Base64Image))
+                {
+                    await SendErrorAsync(client, env, "ERR_INTERNAL", "Could not capture PC screenshot.");
+                    break;
+                }
+                LogActivity(client.ClientName, $"Captured Screenshot ({shot.Width}x{shot.Height})", "Clipboard");
+                await SendAckAsync(client, env, new
+                {
+                    image_base64 = shot.Base64Image,
+                    width = shot.Width,
+                    height = shot.Height
+                });
+                break;
+
             default:
                 await SendErrorAsync(client, env, "ERR_CMD_NOT_SUPPORTED", $"Unsupported clipboard action: {env.Action}");
                 break;
@@ -1277,7 +1504,9 @@ public sealed class HostServerService : IAsyncDisposable
             case Actions.GetWindowList:
                 var windows = _settings.Current.PrivacyMode
                     ? new List<WindowItem>()
-                    : _driver.GetWindowList();
+                    : _driver.GetWindowList()
+                        .Where(w => !Drivers.WindowsDriver.IsIncognitoWindowTitle(w.Title))
+                        .ToList();
                 await SendAckAsync(client, env, new { windows });
                 break;
 
@@ -1299,17 +1528,20 @@ public sealed class HostServerService : IAsyncDisposable
         var (vol, muted) = _driver.GetVolume();
         int cpu = _driver.GetCpuUsage();
         int ram = _driver.GetRamUsage();
-        bool mask = applyPrivacyMask && _settings.Current.PrivacyMode;
+        string rawActive = _driver.GetActiveWindow();
+        bool isIncognito = Drivers.WindowsDriver.IsIncognitoWindowTitle(rawActive);
+        bool mask = (applyPrivacyMask && _settings.Current.PrivacyMode) || isIncognito;
 
         string activeWindow = mask
             ? "Private Window"
-            : (string.IsNullOrWhiteSpace(_driver.GetActiveWindow()) ? "Desktop" : _driver.GetActiveWindow());
+            : (string.IsNullOrWhiteSpace(rawActive) ? "Desktop" : rawActive);
 
         var media = _driver.GetActiveMediaInfo(privacyMode: mask);
         var scheduled = _scheduler.GetScheduledState();
 
         return new SystemStats
         {
+            HostName = Environment.MachineName,
             Cpu = cpu,
             Ram = ram,
             ActiveApp = activeWindow,
@@ -1358,9 +1590,12 @@ public sealed class HostServerService : IAsyncDisposable
 
             if (connectedCount == 0) return;
 
-            var remoteStats = _settings.Current.PrivacyMode
+            bool maskRemote = _settings.Current.PrivacyMode ||
+                              Drivers.WindowsDriver.IsIncognitoWindowTitle(localStats.ActiveApp);
+            var remoteStats = maskRemote
                 ? new SystemStats
                 {
+                    HostName = Environment.MachineName,
                     Cpu = localStats.Cpu,
                     Ram = localStats.Ram,
                     ActiveApp = "Private Window",

@@ -41,6 +41,7 @@ public sealed class WindowsDriver : IDisposable
     private const byte VK_MEDIA_STOP = 0xB2;
     private const byte VK_MEDIA_PLAY_PAUSE = 0xB3;
 
+    private const uint CF_DIB = 8;
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
     private const int SW_RESTORE = 9;
@@ -852,17 +853,51 @@ public sealed class WindowsDriver : IDisposable
                     string title = props?.Title ?? string.Empty;
                     if (!string.IsNullOrWhiteSpace(title))
                     {
+                        string artist = props?.Artist ?? string.Empty;
+                        string rawSource = string.IsNullOrWhiteSpace(session.SourceAppUserModelId)
+                            ? "System"
+                            : session.SourceAppUserModelId;
+                        string sourceApp = NormalizeMediaSourceApp(rawSource, title);
+                        string thumbKey = $"{title}|{artist}|{sourceApp}";
+                        string? thumbB64 = _cachedThumbKey == thumbKey ? _cachedThumbBase64 : null;
+
+                        if (_cachedThumbKey != thumbKey || _cachedThumbBase64 == null)
+                        {
+                            thumbB64 = await ExtractThumbnailBase64Async(props?.Thumbnail);
+                            _cachedThumbKey = thumbKey;
+                            _cachedThumbBase64 = thumbB64;
+                        }
+
+                        string statusStr = playback?.PlaybackStatus.ToString() ?? "Playing";
+                        double durationSec = timeline?.EndTime.TotalSeconds ?? 0;
+                        double posSec = timeline?.Position.TotalSeconds ?? 0;
+                        if (string.Equals(statusStr, "Playing", StringComparison.OrdinalIgnoreCase) &&
+                            timeline != null &&
+                            timeline.LastUpdatedTime > DateTimeOffset.MinValue)
+                        {
+                            double rate = playback?.PlaybackRate ?? 1.0;
+                            if (rate <= 0) rate = 1.0;
+                            double elapsed = (DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds;
+                            if (elapsed > 0 && elapsed < 86400)
+                            {
+                                posSec += elapsed * rate;
+                            }
+                        }
+                        if (posSec < 0) posSec = 0;
+                        if (durationSec > 0 && posSec > durationSec) posSec = durationSec;
+
                         _cachedSmtcMedia = new MediaInfo
                         {
                             Title = title,
-                            Artist = props?.Artist ?? string.Empty,
+                            Artist = artist,
                             Album = props?.AlbumTitle ?? string.Empty,
-                            SourceApp = string.IsNullOrWhiteSpace(session.SourceAppUserModelId)
-                                ? "System"
-                                : session.SourceAppUserModelId,
-                            PlaybackStatus = playback?.PlaybackStatus.ToString() ?? "Playing",
-                            Position = timeline?.Position.TotalSeconds ?? 0,
-                            Duration = timeline?.EndTime.TotalSeconds ?? 0
+                            SourceApp = sourceApp,
+                            PlaybackStatus = statusStr,
+                            Position = posSec,
+                            Duration = durationSec,
+                            ThumbnailBase64 = thumbB64,
+                            RepeatMode = playback?.AutoRepeatMode?.ToString()?.ToLowerInvariant() ?? "none",
+                            IsShuffle = playback?.IsShuffleActive ?? false
                         };
                     }
                     else
@@ -891,17 +926,140 @@ public sealed class WindowsDriver : IDisposable
         }
     }
 
+    private string? _cachedThumbKey;
+    private string? _cachedThumbBase64;
+
+    private static string NormalizeMediaSourceApp(string rawSource, string title)
+    {
+        var lower = rawSource.ToLowerInvariant();
+        if (lower.Contains("spotify")) return "Spotify";
+        if (lower.Contains("chrome")) return title.Contains("YouTube", StringComparison.OrdinalIgnoreCase) ? "YouTube" : "Chrome";
+        if (lower.Contains("msedge") || lower.Contains("edge")) return title.Contains("YouTube", StringComparison.OrdinalIgnoreCase) ? "YouTube" : "Edge";
+        if (lower.Contains("firefox")) return "Firefox";
+        if (lower.Contains("brave")) return "Brave";
+        if (lower.Contains("vlc")) return "VLC";
+        if (lower.Contains("music")) return "Music";
+        int bang = rawSource.IndexOf('!');
+        string clean = bang > 0 ? rawSource[..bang] : rawSource;
+        if (clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            clean = clean[..^4];
+        return string.IsNullOrWhiteSpace(clean) ? "PC Media" : clean;
+    }
+
+    private static bool HasTransparentCorners(Bitmap bmp)
+    {
+        int w = bmp.Width - 1;
+        int h = bmp.Height - 1;
+        return bmp.GetPixel(0, 0).A < 250 ||
+               bmp.GetPixel(w, 0).A < 250 ||
+               bmp.GetPixel(0, h).A < 250 ||
+               bmp.GetPixel(w, h).A < 250;
+    }
+
+    private static async Task<string?> ExtractThumbnailBase64Async(Windows.Storage.Streams.IRandomAccessStreamReference? thumbRef)
+    {
+        if (thumbRef == null) return null;
+        try
+        {
+            using var winrtStream = await thumbRef.OpenReadAsync();
+            using var netStream = winrtStream.AsStreamForRead();
+            using var original = new Bitmap(netStream);
+
+            // Reject small favicons and transparent browser/app icons (Chrome, Edge, YouTube logo)
+            if (original.Width < 120 || original.Height < 90)
+                return null;
+            if (Image.IsAlphaPixelFormat(original.PixelFormat) && HasTransparentCorners(original))
+                return null;
+
+            const int targetSize = 96;
+            using var resized = new Bitmap(targetSize, targetSize);
+            using (var g = Graphics.FromImage(resized))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.CompositingQuality = CompositingQuality.HighQuality;
+                g.SmoothingMode = SmoothingMode.HighQuality;
+                // Center-crop square
+                int side = Math.Min(original.Width, original.Height);
+                int sx = (original.Width - side) / 2;
+                int sy = (original.Height - side) / 2;
+                g.DrawImage(original, new Rectangle(0, 0, targetSize, targetSize), new Rectangle(sx, sy, side, side), GraphicsUnit.Pixel);
+            }
+            using var ms = new MemoryStream();
+            var jpegEncoder = ImageCodecInfo.GetImageEncoders().FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
+            if (jpegEncoder != null)
+            {
+                using var ep = new EncoderParameters(1);
+                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 75L);
+                resized.Save(ms, jpegEncoder, ep);
+            }
+            else
+            {
+                resized.Save(ms, ImageFormat.Jpeg);
+            }
+            return Convert.ToBase64String(ms.ToArray());
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static bool IsIncognitoWindowTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return false;
+        return title.Contains("Incognito", StringComparison.OrdinalIgnoreCase) ||
+               title.Contains("InPrivate", StringComparison.OrdinalIgnoreCase) ||
+               title.Contains("Private Browsing", StringComparison.OrdinalIgnoreCase) ||
+               title.Contains("Ẩn danh", StringComparison.OrdinalIgnoreCase) ||
+               title.Contains("Duyệt web riêng tư", StringComparison.OrdinalIgnoreCase) ||
+               title.Contains("Cửa sổ riêng tư", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsBrowserMediaSource(string? sourceApp)
+    {
+        if (string.IsNullOrWhiteSpace(sourceApp)) return false;
+        return sourceApp.Equals("Chrome", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Equals("Edge", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Equals("YouTube", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Equals("Firefox", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Equals("Brave", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Contains("chrome", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Contains("edge", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Contains("firefox", StringComparison.OrdinalIgnoreCase) ||
+               sourceApp.Contains("brave", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool HasIncognitoBrowserWindow()
+    {
+        try
+        {
+            if (IsIncognitoWindowTitle(GetActiveWindow())) return true;
+            return GetWindowList().Any(w => IsIncognitoWindowTitle(w.Title));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public MediaInfo? GetActiveMediaInfo(bool privacyMode = false)
     {
         if (privacyMode) return null;
 
+        var activeApp = GetActiveWindow();
+        if (IsIncognitoWindowTitle(activeApp)) return null;
+
         var smtc = _cachedSmtcMedia;
         if (smtc != null && !string.IsNullOrWhiteSpace(smtc.Title))
         {
+            if (IsIncognitoWindowTitle(smtc.Title)) return null;
+            if (IsBrowserMediaSource(smtc.SourceApp) && HasIncognitoBrowserWindow())
+            {
+                return null;
+            }
             return smtc;
         }
 
-        var activeApp = GetActiveWindow();
         if (string.IsNullOrWhiteSpace(activeApp)) return null;
 
         string sourceApp = "System";
@@ -993,6 +1151,72 @@ public sealed class WindowsDriver : IDisposable
             InjectForegroundKey(vk, withShift: false, extended: true);
         else
             PulseKey(vk, extended: true);
+    }
+
+    public async Task<bool> MediaSeekToPositionAsync(double positionSeconds)
+    {
+        try
+        {
+            if (positionSeconds < 0) positionSeconds = 0;
+            var session = _smtcManager?.GetCurrentSession();
+            if (session == null) return false;
+
+            long targetTicks = TimeSpan.FromSeconds(positionSeconds).Ticks;
+            bool ok = await session.TryChangePlaybackPositionAsync(targetTicks);
+            if (ok && _cachedSmtcMedia != null)
+            {
+                _cachedSmtcMedia.Position = positionSeconds;
+            }
+            return ok;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<string> MediaCycleRepeatAsync()
+    {
+        try
+        {
+            var session = _smtcManager?.GetCurrentSession();
+            if (session == null) return "none";
+
+            var current = session.GetPlaybackInfo()?.AutoRepeatMode ?? Windows.Media.MediaPlaybackAutoRepeatMode.None;
+            var next = current switch
+            {
+                Windows.Media.MediaPlaybackAutoRepeatMode.None => Windows.Media.MediaPlaybackAutoRepeatMode.List,
+                Windows.Media.MediaPlaybackAutoRepeatMode.List => Windows.Media.MediaPlaybackAutoRepeatMode.Track,
+                _ => Windows.Media.MediaPlaybackAutoRepeatMode.None
+            };
+
+            await session.TryChangeAutoRepeatModeAsync(next);
+            string modeStr = next.ToString().ToLowerInvariant();
+            if (_cachedSmtcMedia != null) _cachedSmtcMedia.RepeatMode = modeStr;
+            return modeStr;
+        }
+        catch
+        {
+            return "none";
+        }
+    }
+
+    public async Task<bool> MediaToggleShuffleAsync()
+    {
+        try
+        {
+            var session = _smtcManager?.GetCurrentSession();
+            if (session == null) return false;
+
+            bool next = !(session.GetPlaybackInfo()?.IsShuffleActive ?? false);
+            await session.TryChangeShuffleActiveAsync(next);
+            if (_cachedSmtcMedia != null) _cachedSmtcMedia.IsShuffle = next;
+            return next;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static void InjectForegroundKey(byte vk, bool withShift, bool extended = false)
@@ -1267,6 +1491,149 @@ public sealed class WindowsDriver : IDisposable
         return string.Empty;
     }
 
+    private static Bitmap? DecodeImageAnyFormat(byte[] imageBytes)
+    {
+        try
+        {
+            using var inMs = new MemoryStream(imageBytes);
+            using var tmp = new Bitmap(inMs);
+            return new Bitmap(tmp);
+        }
+        catch
+        {
+            // Fallback to WinRT BitmapDecoder (supports WebP, HEIC, AVIF, PNG, JPEG on Windows 10/11)
+            try
+            {
+                using var ras = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                using (var outStream = ras.GetOutputStreamAt(0).AsStreamForWrite())
+                {
+                    outStream.Write(imageBytes, 0, imageBytes.Length);
+                    outStream.Flush();
+                }
+                ras.Seek(0);
+                var decoder = Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(ras).AsTask().GetAwaiter().GetResult();
+                var pixelData = decoder.GetPixelDataAsync(
+                    Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+                    Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                    new Windows.Graphics.Imaging.BitmapTransform(),
+                    Windows.Graphics.Imaging.ExifOrientationMode.RespectExifOrientation,
+                    Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage).AsTask().GetAwaiter().GetResult();
+                var pixels = pixelData.DetachPixelData();
+                int w = (int)decoder.OrientedPixelWidth;
+                int h = (int)decoder.OrientedPixelHeight;
+                var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+                var rect = new Rectangle(0, 0, w, h);
+                var bmpData = bmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+                try
+                {
+                    int rowBytes = w * 4;
+                    for (int y = 0; y < h; y++)
+                    {
+                        Marshal.Copy(pixels, y * rowBytes, bmpData.Scan0 + y * bmpData.Stride, rowBytes);
+                    }
+                }
+                finally
+                {
+                    bmp.UnlockBits(bmpData);
+                }
+                return bmp;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
+    public string? SetClipboardImage(byte[] imageBytes)
+    {
+        if (imageBytes == null || imageBytes.Length == 0) return null;
+
+        try
+        {
+            using var srcBmp = DecodeImageAnyFormat(imageBytes);
+            if (srcBmp == null) return null;
+
+            // Save a copy to Pictures\PCController for convenience
+            string? savedPath = null;
+            try
+            {
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+                    "PCController");
+                Directory.CreateDirectory(dir);
+                savedPath = Path.Combine(dir, $"phone_{DateTime.Now:yyyyMMdd_HHmmss}.jpg");
+                var jpegEncoder = ImageCodecInfo.GetImageEncoders()
+                    .FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
+                if (jpegEncoder != null)
+                {
+                    using var ep = new EncoderParameters(1);
+                    ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L);
+                    srcBmp.Save(savedPath, jpegEncoder, ep);
+                }
+                else
+                {
+                    srcBmp.Save(savedPath, ImageFormat.Jpeg);
+                }
+            }
+            catch { }
+
+            // Convert to 24bpp BMP and strip 14-byte BITMAPFILEHEADER -> standard Win32 CF_DIB
+            using var dibBmp = new Bitmap(srcBmp.Width, srcBmp.Height, PixelFormat.Format24bppRgb);
+            using (var g = Graphics.FromImage(dibBmp))
+            {
+                g.Clear(Color.White);
+                g.DrawImage(srcBmp, 0, 0, srcBmp.Width, srcBmp.Height);
+            }
+            using var bmpMs = new MemoryStream();
+            dibBmp.Save(bmpMs, ImageFormat.Bmp);
+            var bmpBytes = bmpMs.ToArray();
+            if (bmpBytes.Length <= 14) return savedPath;
+            int dibLen = bmpBytes.Length - 14;
+
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                if (OpenClipboard(IntPtr.Zero))
+                {
+                    try
+                    {
+                        EmptyClipboard();
+                        var hGlobal = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)dibLen);
+                        if (hGlobal != IntPtr.Zero)
+                        {
+                            var target = GlobalLock(hGlobal);
+                            if (target != IntPtr.Zero)
+                            {
+                                try
+                                {
+                                    Marshal.Copy(bmpBytes, 14, target, dibLen);
+                                }
+                                finally
+                                {
+                                    GlobalUnlock(hGlobal);
+                                }
+                                if (SetClipboardData(CF_DIB, hGlobal) != IntPtr.Zero)
+                                {
+                                    return savedPath ?? "clipboard";
+                                }
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        CloseClipboard();
+                    }
+                }
+                Thread.Sleep(25);
+            }
+            return savedPath;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     #endregion
 
     #region Screen Capture Preview (480x270 JPEG, cached 350ms)
@@ -1336,6 +1703,76 @@ public sealed class WindowsDriver : IDisposable
             }
 
             return _cachedPreview;
+        }
+    }
+
+    public ScreenPreviewResult CaptureFullScreenshot()
+    {
+        lock (_captureLock)
+        {
+            try
+            {
+                int screenW = GetSystemMetrics(SM_CXSCREEN);
+                int screenH = GetSystemMetrics(SM_CYSCREEN);
+                if (screenW <= 0 || screenH <= 0)
+                {
+                    return new ScreenPreviewResult();
+                }
+
+                using var fullBmp = new Bitmap(screenW, screenH, PixelFormat.Format24bppRgb);
+                using (var gFull = Graphics.FromImage(fullBmp))
+                {
+                    gFull.CopyFromScreen(0, 0, 0, 0, new Size(screenW, screenH), CopyPixelOperation.SourceCopy);
+                }
+
+                int outW = screenW;
+                int outH = screenH;
+                Bitmap outputBmp = fullBmp;
+                Bitmap? scaledBmp = null;
+
+                if (screenW > 1920)
+                {
+                    outW = 1920;
+                    outH = (int)Math.Round(screenH * (1920.0 / screenW));
+                    scaledBmp = new Bitmap(outW, outH, PixelFormat.Format24bppRgb);
+                    using var gScaled = Graphics.FromImage(scaledBmp);
+                    gScaled.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    gScaled.DrawImage(fullBmp, 0, 0, outW, outH);
+                    outputBmp = scaledBmp;
+                }
+
+                try
+                {
+                    using var ms = new MemoryStream();
+                    var jpegEncoder = ImageCodecInfo.GetImageEncoders()
+                        .FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
+                    if (jpegEncoder != null)
+                    {
+                        using var encParams = new EncoderParameters(1);
+                        encParams.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L);
+                        outputBmp.Save(ms, jpegEncoder, encParams);
+                    }
+                    else
+                    {
+                        outputBmp.Save(ms, ImageFormat.Jpeg);
+                    }
+
+                    return new ScreenPreviewResult
+                    {
+                        Base64Image = Convert.ToBase64String(ms.ToArray()),
+                        Width = outW,
+                        Height = outH
+                    };
+                }
+                finally
+                {
+                    scaledBmp?.Dispose();
+                }
+            }
+            catch
+            {
+                return new ScreenPreviewResult();
+            }
         }
     }
 

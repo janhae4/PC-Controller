@@ -65,6 +65,9 @@ public static class Actions
     public const string MediaStop = "media_stop";
     public const string MediaSeekForward = "media_seek_forward";
     public const string MediaSeekBackward = "media_seek_backward";
+    public const string MediaSeekTo = "media_seek_to";
+    public const string MediaRepeat = "media_repeat";
+    public const string MediaShuffle = "media_shuffle";
 
     // Input
     public const string MouseMove = "mouse_move";
@@ -78,6 +81,8 @@ public static class Actions
     // Clipboard
     public const string SetClipboard = "set_clipboard";
     public const string GetClipboard = "get_clipboard";
+    public const string SetClipboardImage = "set_clipboard_image";
+    public const string GetScreenshot = "get_screenshot";
 
     // Session
     public const string ArmAutoLock = "arm_autolock";
@@ -154,6 +159,17 @@ public sealed class MediaInfo
 
     [JsonPropertyName("duration")]
     public double Duration { get; set; }
+
+    [JsonPropertyName("thumbnail_base64")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ThumbnailBase64 { get; set; }
+
+    [JsonPropertyName("repeat_mode")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RepeatMode { get; set; }
+
+    [JsonPropertyName("is_shuffle")]
+    public bool IsShuffle { get; set; }
 }
 
 public sealed class ScheduledPowerState
@@ -176,6 +192,10 @@ public sealed class ScheduledPowerState
 
 public sealed class SystemStats
 {
+    [JsonPropertyName("host_name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? HostName { get; set; }
+
     [JsonPropertyName("cpu")]
     public int Cpu { get; set; }
 

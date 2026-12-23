@@ -364,14 +364,28 @@ public sealed class SessionService
 
     public bool IsArmed => _isArmed;
     public int ArmTimeoutSec => _armTimeoutSec > 0 ? _armTimeoutSec : 10;
+    public string? ArmedClientIp { get; private set; }
 
-    public void SetArmed(bool armed, int timeoutSec = 10)
+    public void SetArmed(bool armed, int timeoutSec = 10, string? clientIp = null)
     {
-        _isArmed = armed;
         if (timeoutSec > 0) _armTimeoutSec = timeoutSec;
+        if (armed)
+        {
+            ArmedClientIp = string.IsNullOrWhiteSpace(clientIp) ? ArmedClientIp : clientIp;
+            UpdateHeartbeat();
+        }
+        else
+        {
+            ArmedClientIp = null;
+        }
+        _isArmed = armed;
     }
 
-    public void ResetArmed() => _isArmed = false;
+    public void ResetArmed()
+    {
+        _isArmed = false;
+        ArmedClientIp = null;
+    }
 
     private void LoadPairedDevices()
     {
