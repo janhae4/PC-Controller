@@ -89,3 +89,10 @@ $RECYCLE.BIN/
 .settings/
 *.sublime-workspace
 *.sublime-project
+
+# ------------------------------------------------------------------------------
+# 6. Local Drafts & Preview Files
+# ------------------------------------------------------------------------------
+/App.xaml
+/logo-preview.html
+/theme-preview.html
